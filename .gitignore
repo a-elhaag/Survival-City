@@ -1,0 +1,29 @@
+# build
+build/
+cmake-build-*/
+out/
+*.o
+*.obj
+*.exe
+*.out
+*.a
+*.so
+*.dylib
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+
+# editors
+.vscode/
+.idea/
+*.swp
+
+# os
+.DS_Store
+Thumbs.db
+
+# env and logs
+.env
+.env.*
+*.log
