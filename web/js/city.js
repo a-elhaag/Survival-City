@@ -4,12 +4,12 @@ import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer
 
 // Block bounds on the ground plane. +x runs down-right on screen, +z down-left.
 const DISTRICTS = {
-  D1: { x: [5, 27], z: [-31, -16], cols: 5, rows: 5 },
-  D2: { x: [-27, -5], z: [-31, -16], cols: 5, rows: 5 },
-  D3: { x: [5, 27], z: [5, 28], cols: 5, rows: 5 },
-  D4: { x: [-27, -5], z: [5, 28], cols: 5, rows: 5 },
-  D5: { x: [-27, -5], z: [-12, -5], cols: 5, rows: 2 },
-  D6: { x: [5, 27], z: [-12, -5], cols: 5, rows: 2 },
+  D1: { x: [5, 27], z: [-31, -16], cols: 4, rows: 4 },
+  D2: { x: [-27, -5], z: [-31, -16], cols: 4, rows: 4 },
+  D3: { x: [5, 27], z: [5, 28], cols: 4, rows: 4 },
+  D4: { x: [-27, -5], z: [5, 28], cols: 4, rows: 4 },
+  D5: { x: [-27, -5], z: [-12, -5], cols: 4, rows: 2 },
+  D6: { x: [5, 27], z: [-12, -5], cols: 4, rows: 2 },
 };
 const BASE_COLORS = ["#d8dde5", "#f3e7d1", "#e9d4b2"];
 const KINDS = {
@@ -18,6 +18,8 @@ const KINDS = {
 };
 const ROAD = "#e6dccb";
 const PUFFS = 9;
+const WHITE = new THREE.Color("#ffffff");
+const ROOF = 0.75; // how far roofs are lightened towards white
 
 export function createCity(container) {
   // Seeded, so the city looks the same on every load.
@@ -28,13 +30,13 @@ export function createCity(container) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#efe6da");
-  scene.fog = new THREE.Fog("#fbf8f3", 150, 235);
+  scene.fog = new THREE.Fog("#fbf8f3", 140, 220);
 
-  const camera = new THREE.PerspectiveCamera(31, 16 / 9, 1, 600);
+  const camera = new THREE.PerspectiveCamera(31, 16 / 9, 10, 600);
   const azimuth = THREE.MathUtils.degToRad(38);
   const polar = THREE.MathUtils.degToRad(62);
   const target = new THREE.Vector3(0, 1.5, 0);
-  camera.position.setFromSphericalCoords(135, polar, azimuth).add(target);
+  camera.position.setFromSphericalCoords(122, polar, azimuth).add(target);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -52,13 +54,13 @@ export function createCity(container) {
   controls.enablePan = false;
   controls.minPolarAngle = 0.7;
   controls.maxPolarAngle = 1.25;
-  controls.minDistance = 115;
-  controls.maxDistance = 155;
+  controls.minDistance = 105;
+  controls.maxDistance = 140;
   controls.update();
 
-  scene.add(new THREE.AmbientLight("#ffffff", 2.2));
-  const sun = new THREE.DirectionalLight("#fffaf0", 1.3);
-  sun.position.set(20, 60, 35);
+  scene.add(new THREE.AmbientLight("#f6f8ff", 2.35));
+  const sun = new THREE.DirectionalLight("#fffdf8", 1.75);
+  sun.position.set(30, 45, -22);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, far: 160 });
@@ -76,7 +78,7 @@ export function createCity(container) {
     return mesh;
   }
 
-  box(86, 1, 86, matte("#f9f6f0"), 0, -0.5, 0).castShadow = false;
+  box(86, 0.4, 86, matte("#fffdf9"), 0, -0.2, 0).castShadow = false;
 
   // Roads: two wide ones crossing at HQ and one thin side street.
   const road = matte(ROAD);
@@ -109,15 +111,17 @@ export function createCity(container) {
 
         const base = new THREE.Color(pick(BASE_COLORS));
         const material = matte(base);
-        const width = cellX * between(0.65, 0.88);
-        const depth = cellZ * between(0.65, 0.88);
-        const height = between(1.6, 5.8);
-        box(width, height, depth, material, 0, height / 2, 0, group);
+        const roof = matte(base.clone().lerp(WHITE, ROOF));
+        const faces = [material, material, roof, material, material, material];
+        const width = cellX * between(0.68, 0.86);
+        const depth = cellZ * between(0.68, 0.86);
+        const height = between(2, 7);
+        box(width, height, depth, faces, 0, height / 2, 0, group);
         if (random() < 0.2) {
-          const top = between(0.8, 1.8);
-          box(width * 0.6, top, depth * 0.6, material, 0, height + top / 2, 0, group);
+          const top = between(1, 2.2);
+          box(width * 0.6, top, depth * 0.6, faces, 0, height + top / 2, 0, group);
         }
-        buildings.push({ group, home, material, base, tint: random(), phase: random() * 10 });
+        buildings.push({ group, home, material, roof, base, tint: random(), phase: random() * 10 });
       }
     }
 
@@ -130,18 +134,18 @@ export function createCity(container) {
     const element = document.createElement("div");
     element.className = "tag";
     const label = new CSS2DObject(element);
-    label.position.set(center.x, 12.5, center.z);
+    label.position.set(center.x, 15, center.z);
     label.visible = false;
     scene.add(label);
 
     const puffs = Array.from({ length: PUFFS }, (_, i) => {
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(1, 16, 12),
-        new THREE.MeshLambertMaterial({ color: "#8d8a86", transparent: true, depthWrite: false }),
+        new THREE.MeshLambertMaterial({ color: "#9a9794", transparent: true, depthWrite: false }),
       );
       mesh.visible = false;
       scene.add(mesh);
-      return { mesh, offset: i / PUFFS, x: between(-4, 4), z: between(-3, 3) };
+      return { mesh, offset: i / PUFFS, x: between(-5, 5), z: between(-3, 3) };
     });
 
     districts[id] = { buildings, center, label, puffs, kind: null, strength: 0 };
@@ -149,13 +153,13 @@ export function createCity(container) {
 
   // HQ
   const hq = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.6, 2, 11, 32),
+    new THREE.CylinderGeometry(1.5, 1.8, 11, 32),
     new THREE.MeshStandardMaterial({ color: "#2f6fd6", roughness: 0.25, metalness: 0.1 }),
   );
   hq.position.y = 5.5;
   hq.castShadow = true;
   scene.add(hq);
-  const cap = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), matte("#5ea8f5"));
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), matte("#5ea8f5"));
   cap.rotation.x = -Math.PI / 2;
   cap.position.y = 11.01;
   scene.add(cap);
@@ -177,10 +181,11 @@ export function createCity(container) {
   const white = matte("#ffffff");
   const red = matte("#d6403a");
   const vehicles = [
-    { axis: "x", lane: 1.5, at: -20, speed: 3.5 },
-    { axis: "z", lane: -1.5, at: 14, speed: -2.8 },
+    { axis: "x", lane: 2.4, at: -20, speed: 3.5 },
+    { axis: "z", lane: -2.4, at: 14, speed: -2.8 },
   ].map((route) => {
     const group = new THREE.Group();
+    group.scale.setScalar(0.85);
     box(2.2, 0.8, 1.1, white, 0, 0.65, 0, group);
     box(1.2, 0.45, 1.05, white, -0.3, 1.25, 0, group);
     box(2.24, 0.2, 1.14, red, 0, 0.65, 0, group);
@@ -236,6 +241,7 @@ export function createCity(container) {
           color.copy(building.base);
         }
         building.material.color.lerp(color, blend);
+        building.roof.color.copy(building.material.color).lerp(WHITE, ROOF);
         building.group.position.x = building.home.x + Math.sin(time * 38 + building.phase) * shake;
         building.group.position.z = building.home.z + Math.cos(time * 31 + building.phase) * shake;
       }
@@ -245,10 +251,10 @@ export function createCity(container) {
         puff.mesh.visible = district.strength > 0.01;
         puff.mesh.position.set(
           district.center.x + puff.x,
-          4 + age * 8,
+          6 + age * 10,
           district.center.z + puff.z,
         );
-        puff.mesh.scale.setScalar(0.6 + age * 1.4);
+        puff.mesh.scale.setScalar(1.1 + age * 1.8);
         puff.mesh.material.opacity = Math.sin(age * Math.PI) * 0.5 * district.strength;
       }
     }
