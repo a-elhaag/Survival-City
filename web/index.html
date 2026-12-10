@@ -22,10 +22,21 @@
       <div class="pill">Saved <span id="saved"></span></div>
       <div class="pill">Incidents <span id="incidents"></span></div>
       <div class="pill">Units <span id="units"></span></div>
+      <div class="pill">⏱ <span id="time"></span></div>
+      <div class="pill" id="hearts"></div>
+      <div class="pill">Score <span id="score"></span></div>
+      <div class="pill combo" id="combo" hidden></div>
     </div>
     <button class="menu" type="button" aria-label="Menu">⋯</button>
-    <button id="simulate" class="simulate" type="button">Simulate disaster</button>
     <div class="hint">Drag to rotate</div>
+    <div class="screen" id="screen">
+      <div class="card">
+        <h1 id="title">Survival City</h1>
+        <p class="stars" id="stars" hidden></p>
+        <p id="text">Click a building in a disaster before time runs out.</p>
+        <button id="start" type="button">Start</button>
+      </div>
+    </div>
   </main>
   <script type="module" src="js/ui.js"></script>
 </body>
