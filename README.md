@@ -24,24 +24,6 @@
 | **Strategy** | The evacuation context delegates prioritization to the selected plan. | Switch playbook cards as the crisis changes. |
 | **Observer** | The sensor notifies subscribed departments and the event stream. | One incident updates the map, alerts, and event log. |
 
-## Project status
-
-The default branch currently contains the engine and web-client skeleton. The first two engine contributions and their standalone C++17 tests are available for review:
-
-- [Factory Method implementation and tests (PR #1)](https://github.com/a-elhaag/Survival-City/pull/1)
-- [Dispatch, history, and undo tests (PR #2)](https://github.com/a-elhaag/Survival-City/pull/2)
-
-To run the factory tests from a local clone with a C++17 compiler, use a clean checkout:
-
-```sh
-git fetch origin feat/unit-factory
-git switch --detach FETCH_HEAD
-g++ -std=c++17 -Wall -Wextra -pedantic engine/tests/unit_factory_test.cpp -o factory_test
-./factory_test
-```
-
-The test executable exits successfully without printing output when its assertions pass.
-
 ## Engine and browser
 
 The C++ engine owns units, incidents, dispatch history, and evacuation policy. The planned HTML, CSS, and JavaScript client sends player actions over HTTP and listens for updates through Server-Sent Events. Three.js draws the city; the client handles vehicle motion, countdowns, and scoring.
@@ -51,15 +33,5 @@ The C++ engine owns units, incidents, dispatch history, and evacuation policy. T
 | [engine/include](engine/include/) | Domain objects and pattern interfaces |
 | [engine/src](engine/src/) | Server startup, HTTP routes, and event delivery |
 | [web](web/) | City scene, controls, and alerts |
-
-## Team
-
-| Contributor | Responsibility |
-| --- | --- |
-| Farida | Factory Method and Command |
-| Sohaila | Decorator, game interface, and animation |
-| Anas | Singleton and HTTP server |
-| Youstina | Evacuation strategies |
-| Ruba | Disaster sensor and observers |
 
 [MIT License](LICENSE)
