@@ -1,18 +1,78 @@
-import { state, simulateDisaster } from "./api.js";
+import { state, startGame, units, stars, tick, canHelp, sendTeam, rescued, teamHome } from "./api.js";
 import { createCity } from "./city.js";
 
-const city = createCity(document.getElementById("view"));
+const $ = (id) => document.getElementById(id);
+const city = createCity($("view"), { canHelp, onBuildingClick });
+let last = null;
 
-function render() {
-  document.getElementById("saved").textContent = state.saved;
-  document.getElementById("incidents").textContent = state.incidents.length;
-  document.getElementById("units").textContent = state.units;
-  city.setIncidents(state.incidents);
+function set(id, text) {
+  if ($(id).textContent !== String(text)) $(id).textContent = text;
 }
 
-document.getElementById("simulate").addEventListener("click", () => {
-  simulateDisaster();
+function render() {
+  const minutes = Math.floor(Math.ceil(state.time) / 60);
+  const seconds = String(Math.ceil(state.time) % 60).padStart(2, "0");
+  set("saved", state.saved);
+  set("incidents", state.incidents.length);
+  set("units", units());
+  set("score", state.score);
+  set("time", `${minutes}:${seconds}`);
+  set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
+  set("combo", `Combo x${state.combo}`);
+  $("combo").hidden = state.combo < 2;
+  city.setIncidents(state.incidents.map((incident) => ({
+    ...incident,
+    note: incident.assigned ? "help coming" : `${Math.ceil(incident.left)}s`,
+    urgent: !incident.assigned && incident.left < 6,
+  })));
+}
+
+function showEnd() {
+  const count = stars();
+  set("title", state.hearts ? "Time's up!" : "The city needed you");
+  set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
+  set("text", `${state.score} points · ${state.saved} people saved`);
+  set("start", "Play again");
+  $("stars").hidden = false;
+  $("screen").hidden = false;
+}
+
+function onBuildingClick(district, building) {
+  const incident = sendTeam(district);
+  city.rescue(district, building, incident.type, {
+    onRescued() {
+      city.popup(district, `+${rescued(incident)}`);
+      render();
+    },
+    onHome() {
+      teamHome();
+      render();
+    },
+  });
+  render();
+}
+
+$("start").addEventListener("click", () => {
+  city.reset();
+  startGame();
+  $("screen").hidden = true;
   render();
 });
 
+function frame(now) {
+  // A hidden tab pauses the game instead of eating the clock.
+  const delta = last === null ? 0 : Math.min((now - last) / 1000, 0.1);
+  last = now;
+  if (state.phase === "playing") {
+    for (const district of tick(delta)) city.popup(district, "Too late 💔", true);
+    render();
+    if (state.phase === "over") {
+      city.reset();
+      showEnd();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
 render();
+requestAnimationFrame(frame);

@@ -1,24 +1,96 @@
-// Fake data for now. Swap these for calls to the C++ engine later.
-export const state = {
-  saved: 120,
-  units: 5,
-  incidents: [
-    { district: "D5", type: "Fire" },
-    { district: "D1", type: "Earthquake" },
-  ],
-};
+// Game rules and fake data. Swap the incident and unit parts for the C++ engine later.
+const DISTRICTS = ["D1", "D2", "D3", "D4", "D5", "D6"];
+const GAME_TIME = 120;
+const PEOPLE = 3;
+const TEAMS = 2;
+const VEHICLES_PER_TEAM = 3;
+const MAX_INCIDENTS = 4;
+const STAR_SCORES = [150, 450, 800];
 
-const districts = ["D1", "D2", "D3", "D4", "D5", "D6"];
+export const state = {};
+let spawnIn = 0;
 
-// Replaces both incidents with ones in two districts that are currently calm.
-export function simulateDisaster() {
-  const calm = districts.filter(
-    (id) => !state.incidents.some((incident) => incident.district === id),
-  );
-  const take = () => calm.splice(Math.floor(Math.random() * calm.length), 1)[0];
-  state.incidents = [
-    { district: take(), type: "Fire" },
-    { district: take(), type: "Earthquake" },
-  ];
-  return state;
+function reset(phase) {
+  Object.assign(state, {
+    phase, // "ready", "playing" or "over"
+    time: GAME_TIME,
+    hearts: 3,
+    saved: 0,
+    score: 0,
+    combo: 0,
+    teams: TEAMS,
+    incidents: [],
+  });
+  spawnIn = 0.5;
+}
+reset("ready");
+
+export const startGame = () => reset("playing");
+export const units = () => state.teams * VEHICLES_PER_TEAM;
+export const stars = () => STAR_SCORES.filter((score) => state.score >= score).length;
+
+// 0 at the start of the game, 1 at the end.
+const pressure = () => 1 - state.time / GAME_TIME;
+
+function spawn() {
+  const calm = DISTRICTS.filter((id) => !state.incidents.some((item) => item.district === id));
+  if (!calm.length || state.incidents.length >= MAX_INCIDENTS) return;
+  const total = 24 - 10 * pressure();
+  state.incidents.push({
+    district: calm[Math.floor(Math.random() * calm.length)],
+    type: Math.random() < 0.5 ? "Fire" : "Earthquake",
+    total,
+    left: total,
+    assigned: false,
+  });
+}
+
+// Moves the clock forward. Returns the districts that ran out of time.
+export function tick(delta) {
+  if (state.phase !== "playing") return [];
+  state.time = Math.max(0, state.time - delta);
+  spawnIn -= delta;
+  if (spawnIn <= 0) {
+    spawn();
+    spawnIn = 8 - 4.5 * pressure();
+  }
+
+  for (const incident of state.incidents) {
+    if (!incident.assigned) incident.left -= delta;
+  }
+  const lost = state.incidents.filter((incident) => incident.left <= 0);
+  state.incidents = state.incidents.filter((incident) => incident.left > 0);
+  if (lost.length) {
+    state.hearts = Math.max(0, state.hearts - lost.length);
+    state.combo = 0;
+  }
+  if (!state.time || !state.hearts) state.phase = "over";
+  return lost.map((incident) => incident.district);
+}
+
+export const canHelp = (district) =>
+  state.phase === "playing" &&
+  state.teams > 0 &&
+  state.incidents.some((incident) => incident.district === district && !incident.assigned);
+
+export function sendTeam(district) {
+  const incident = state.incidents.find((item) => item.district === district);
+  incident.assigned = true; // the countdown stops once help is coming
+  state.teams -= 1;
+  return incident;
+}
+
+// Answering with more than half the time left keeps the combo going.
+export function rescued(incident) {
+  const quick = incident.left > incident.total / 2;
+  state.combo = quick ? Math.min(state.combo + 1, 3) : 1;
+  const points = PEOPLE * 10 * state.combo;
+  state.score += points;
+  state.saved += PEOPLE;
+  state.incidents = state.incidents.filter((item) => item !== incident);
+  return points;
+}
+
+export function teamHome() {
+  state.teams += 1;
 }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+import { createRescue } from "./rescue.js";
 
 // Block bounds on the ground plane. +x runs down-right on screen, +z down-left.
 const DISTRICTS = {
@@ -21,7 +22,33 @@ const PUFFS = 9;
 const WHITE = new THREE.Color("#ffffff");
 const ROOF = 0.75; // how far roofs are lightened towards white
 
-export function createCity(container) {
+// Road points from HQ to the spot on the road beside a building.
+function route(id, home) {
+  const block = DISTRICTS[id];
+  const x = (block.x[0] + block.x[1]) / 2;
+  const z = (block.z[0] + block.z[1]) / 2;
+  const side = Math.sign(x) * 2.4;
+  // Stay far enough from the junction for three vehicles to queue.
+  const reach = (value) => Math.sign(value) * Math.max(Math.abs(value), 12);
+  let points;
+  let away;
+  if (z > 0) {
+    points = [[side, 2.4], [side, reach(home.z)]];
+    away = [Math.sign(x), 0];
+  } else if (z > -14) {
+    points = [[side, -2.4], [reach(home.x), -2.4]];
+    away = [0, -1];
+  } else {
+    points = [[side, -2.4], [side, -14], [reach(home.x), -14]];
+    away = [0, -1];
+  }
+  return {
+    path: points.map(([px, pz]) => new THREE.Vector3(px, 0, pz)),
+    away: new THREE.Vector3(away[0], 0, away[1]),
+  };
+}
+
+export function createCity(container, { canHelp, onBuildingClick }) {
   // Seeded, so the city looks the same on every load.
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -36,7 +63,7 @@ export function createCity(container) {
   const azimuth = THREE.MathUtils.degToRad(38);
   const polar = THREE.MathUtils.degToRad(62);
   const target = new THREE.Vector3(0, 1.5, 0);
-  camera.position.setFromSphericalCoords(122, polar, azimuth).add(target);
+  camera.position.setFromSphericalCoords(102, polar, azimuth).add(target);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -54,7 +81,7 @@ export function createCity(container) {
   controls.enablePan = false;
   controls.minPolarAngle = 0.7;
   controls.maxPolarAngle = 1.25;
-  controls.minDistance = 105;
+  controls.minDistance = 55;
   controls.maxDistance = 140;
   controls.update();
 
@@ -121,7 +148,7 @@ export function createCity(container) {
           const top = between(1, 2.2);
           box(width * 0.6, top, depth * 0.6, faces, 0, height + top / 2, 0, group);
         }
-        buildings.push({ group, home, material, roof, base, tint: random(), phase: random() * 10 });
+        buildings.push({ group, home, size: [width, height, depth], material, roof, base, tint: random(), phase: random() * 10 });
       }
     }
 
@@ -201,16 +228,155 @@ export function createCity(container) {
       const incident = incidents.find((item) => item.district === id);
       district.kind = incident?.type ?? null;
       district.label.visible = Boolean(incident);
-      if (incident) {
-        district.label.element.className = `tag ${KINDS[incident.type].css}`;
-        district.label.element.textContent = `${id} ${incident.type}`;
+      if (!incident) continue;
+      const { element } = district.label;
+      const name = `tag ${KINDS[incident.type].css}${incident.urgent ? " urgent" : ""}`;
+      const text = `${id} ${incident.type} · ${incident.note}`;
+      if (element.className !== name) element.className = name;
+      if (element.textContent !== text) element.textContent = text;
+    }
+  }
+
+  // Short message that floats up from a district.
+  function popup(id, text, bad = false) {
+    const holder = document.createElement("div");
+    const message = document.createElement("div");
+    message.className = bad ? "popup bad" : "popup";
+    message.textContent = text;
+    holder.append(message);
+    const object = new CSS2DObject(holder);
+    object.position.set(districts[id].center.x, 10, districts[id].center.z);
+    scene.add(object);
+    setTimeout(() => scene.remove(object), 1800);
+  }
+
+  const rescuers = createRescue(scene);
+  const outlines = new Set();
+
+  // Blue shell around the chosen building.
+  function outline(building) {
+    const [width, height, depth] = building.size;
+    const shape = new THREE.BoxGeometry(width + 0.5, height + 0.5, depth + 0.5);
+    const shell = new THREE.Mesh(
+      shape,
+      new THREE.MeshBasicMaterial({ color: "#2f6fd6", transparent: true, opacity: 0.28, depthWrite: false }),
+    );
+    shell.add(new THREE.LineSegments(new THREE.EdgesGeometry(shape), new THREE.LineBasicMaterial({ color: "#1b4fa8" })));
+    shell.position.set(building.home.x, height / 2, building.home.z);
+    scene.add(shell);
+    outlines.add(shell);
+    return shell;
+  }
+
+  function rescue(id, building, type, { onRescued, onHome }) {
+    const chosen = districts[id].buildings[building];
+    const shell = outline(chosen);
+    const { path, away } = route(id, chosen.home);
+    rescuers.start(path, away, type, {
+      onRescued() {
+        scene.remove(shell);
+        outlines.delete(shell);
+        onRescued();
+      },
+      onHome,
+    });
+  }
+
+  function reset() {
+    rescuers.reset();
+    for (const shell of outlines) scene.remove(shell);
+    outlines.clear();
+  }
+
+  const raycaster = new THREE.Raycaster();
+  const groups = [];
+  for (const [id, district] of Object.entries(districts)) {
+    district.buildings.forEach((building, index) => {
+      Object.assign(building.group.userData, { district: id, index });
+      groups.push(building.group);
+    });
+  }
+  const owner = (mesh) => mesh.parent.userData;
+
+  // The first building under the pointer that a team can be sent to.
+  function buildingAt(event) {
+    const rect = labels.domElement.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+    ), camera);
+    return raycaster
+      .intersectObjects(groups, true)
+      .map((hit) => owner(hit.object))
+      .find((data) => canHelp(data.district));
+  }
+
+  // A press that barely moved is a click; anything longer rotates the city.
+  let pressed = null;
+  labels.domElement.addEventListener("pointerdown", (event) => {
+    pressed = { x: event.clientX, y: event.clientY };
+  });
+  labels.domElement.addEventListener("pointerup", (event) => {
+    if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 6) return;
+    const found = buildingAt(event);
+    if (found) onBuildingClick(found.district, found.index);
+  });
+  labels.domElement.addEventListener("pointermove", (event) => {
+    labels.domElement.style.cursor = buildingAt(event) ? "pointer" : "";
+  });
+
+  // Fade the buildings standing between the camera and a rescue.
+  const direction = new THREE.Vector3();
+  const spot = new THREE.Vector3();
+  function seeThrough(blend) {
+    const blocking = new Set();
+    for (const item of rescuers.watched()) {
+      item.getWorldPosition(spot).y += 1.5;
+      direction.copy(spot).sub(camera.position);
+      raycaster.set(camera.position, direction.clone().normalize());
+      raycaster.far = direction.length() - 1;
+      for (const hit of raycaster.intersectObjects(groups, true)) blocking.add(hit.object.parent);
+    }
+    raycaster.far = Infinity;
+    for (const district of Object.values(districts)) {
+      for (const { group, material, roof } of district.buildings) {
+        const goal = blocking.has(group) ? 0.25 : 1;
+        for (const surface of [material, roof]) {
+          surface.opacity += (goal - surface.opacity) * blend;
+          surface.transparent = surface.opacity < 0.99;
+          surface.depthWrite = !surface.transparent;
+        }
       }
     }
+  }
+
+  // Lean towards the action when there is nothing left to click.
+  let zoom = 1;
+  const goal = new THREE.Vector3();
+  const shift = new THREE.Vector3();
+  function follow(delta) {
+    const spots = rescuers.focus();
+    const busy = spots.length > 0 && !Object.keys(districts).some(canHelp);
+    goal.copy(target);
+    if (busy) {
+      shift.set(0, 0, 0);
+      for (const point of spots) shift.addScaledVector(point, 1 / spots.length);
+      goal.lerp(shift, 0.45);
+    }
+    const blend = 1 - Math.exp(-delta * 1.5);
+    shift.copy(goal).sub(controls.target).multiplyScalar(blend);
+    controls.target.add(shift);
+    camera.position.add(shift);
+    const next = zoom + ((busy ? 0.85 : 1) - zoom) * blend;
+    camera.position.sub(controls.target).multiplyScalar(next / zoom).add(controls.target);
+    zoom = next;
   }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = container;
     camera.aspect = width / height;
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(31 / 2));
+    camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(halfHeight * Math.max(1, 16 / 9 / camera.aspect)));
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
@@ -266,10 +432,15 @@ export function createCity(container) {
       vehicle.group.position.set(alongX ? vehicle.at : vehicle.lane, 0, alongX ? vehicle.lane : vehicle.at);
     }
 
+    rescuers.update(delta);
+    // Hide the passing traffic so it is not mistaken for the rescue teams.
+    for (const vehicle of vehicles) vehicle.group.visible = !rescuers.focus().length;
+    follow(delta);
+    seeThrough(blend);
     controls.update();
     renderer.render(scene, camera);
     labels.render(scene, camera);
   });
 
-  return { setIncidents };
+  return { setIncidents, popup, rescue, reset };
 }

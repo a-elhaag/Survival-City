@@ -10,22 +10,19 @@ body {
 }
 
 #app {
-  position: relative;
-  width: min(960px, calc(100vw - 32px), calc((100vh - 32px) * 16 / 9));
-  aspect-ratio: 16 / 9;
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  border-radius: 16px;
   background: #efe6da;
-  box-shadow: 0 6px 24px rgb(60 45 25 / 0.12);
 }
 
 #view { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 #view:active { cursor: grabbing; }
 #view canvas { display: block; }
 
-.stats { position: absolute; top: 9px; left: 9px; display: flex; gap: 6px; }
+.stats { position: absolute; z-index: 1; top: 9px; left: 9px; right: 46px; display: flex; flex-wrap: wrap; gap: 6px; }
 
-.pill, .menu, .simulate {
+.pill, .menu {
   border: 1px solid rgb(0 0 0 / 0.06);
   border-radius: 8px;
   background: #fff;
@@ -44,17 +41,6 @@ body {
   height: 28px;
   cursor: pointer;
 }
-
-.simulate {
-  position: absolute;
-  left: 9px;
-  bottom: 9px;
-  padding: 6px 14px;
-  line-height: 18px;
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-.simulate:hover, .simulate:active { background: #e7e3dd; }
 
 .hint {
   position: absolute;
@@ -78,3 +64,54 @@ body {
 .tag.hq { background: #e3f0fd; border-color: #b9d6f6; color: #17498f; }
 .tag.fire { background: #fdf0da; border-color: #ecc582; color: #94500c; }
 .tag.quake { background: #fde5e6; border-color: #eeaab0; color: #8f1d24; }
+
+.combo { background: #2f6fd6; color: #fff; }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(60 45 25 / 0.25);
+}
+.screen[hidden], [hidden] { display: none; }
+.card {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 90%;
+  padding: 24px 32px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 40px rgb(60 45 25 / 0.2);
+  text-align: center;
+}
+.card h1 { font-size: 22px; line-height: 28px; }
+.stars { font-size: 30px; line-height: 36px; }
+.card button {
+  padding: 8px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #2f6fd6;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tag.urgent { background: #d6403a; border-color: #d6403a; color: #fff; }
+
+.popup {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  color: #17703a;
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+  animation: float 1.8s ease-out forwards;
+}
+.popup.bad { color: #8f1d24; }
+@keyframes float { 70% { opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
