@@ -10,22 +10,16 @@
 #include <utility>
 #include <vector>
 
-// Strategy: how to rank the incidents waiting for rescue.
+// Strategy: the interface every evacuation plan implements.
 class EvacuationStrategy {
 public:
     virtual ~EvacuationStrategy() = default;
-    virtual std::string name() const = 0;
-    // True if a must be handled before b.
-    virtual bool before(const Incident& a, const Incident& b) const = 0;
-
-    // Incidents that rank equally keep the order they arrived in.
-    std::vector<Incident> order(std::vector<Incident> incidents) const {
-        std::stable_sort(incidents.begin(), incidents.end(),
-            [this](const Incident& a, const Incident& b) { return before(a, b); });
-        return incidents;
-    }
+    virtual std::string name() const = 0; // shown on the playbook card
+    // Returns the incidents in rescue order. Equal ranks keep their arrival order.
+    virtual std::vector<Incident> order(std::vector<Incident> incidents) const = 0;
 };
 
+// Concrete strategies: each one is a complete ordering algorithm.
 class NearestFirst final : public EvacuationStrategy {
     // Road distance from HQ. Must match the city map.
     static int distance(const std::string& district) {
@@ -35,25 +29,37 @@ class NearestFirst final : public EvacuationStrategy {
 
 public:
     std::string name() const override { return "NearestFirst"; }
-    bool before(const Incident& a, const Incident& b) const override {
-        return distance(a.district) < distance(b.district);
+    std::vector<Incident> order(std::vector<Incident> incidents) const override {
+        std::stable_sort(incidents.begin(), incidents.end(),
+            [](const Incident& a, const Incident& b) {
+                return distance(a.district) < distance(b.district);
+            });
+        return incidents;
     }
 };
 
 class MostCriticalFirst final : public EvacuationStrategy {
 public:
     std::string name() const override { return "MostCriticalFirst"; }
-    bool before(const Incident& a, const Incident& b) const override {
-        if (a.severity != b.severity) return a.severity > b.severity;
-        return a.secondsLeft < b.secondsLeft;
+    std::vector<Incident> order(std::vector<Incident> incidents) const override {
+        std::stable_sort(incidents.begin(), incidents.end(),
+            [](const Incident& a, const Incident& b) {
+                if (a.severity != b.severity) return a.severity > b.severity;
+                return a.secondsLeft < b.secondsLeft;
+            });
+        return incidents;
     }
 };
 
 class LargestGroupFirst final : public EvacuationStrategy {
 public:
     std::string name() const override { return "LargestGroupFirst"; }
-    bool before(const Incident& a, const Incident& b) const override {
-        return a.peopleAtRisk > b.peopleAtRisk;
+    std::vector<Incident> order(std::vector<Incident> incidents) const override {
+        std::stable_sort(incidents.begin(), incidents.end(),
+            [](const Incident& a, const Incident& b) {
+                return a.peopleAtRisk > b.peopleAtRisk;
+            });
+        return incidents;
     }
 };
 
