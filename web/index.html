@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Survival City</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app">
+    <div id="view"></div>
+    <div class="stats">
+      <div class="pill">Saved <span id="saved"></span></div>
+      <div class="pill">Incidents <span id="incidents"></span></div>
+      <div class="pill">Units <span id="units"></span></div>
+    </div>
+    <button class="menu" type="button" aria-label="Menu">⋯</button>
+    <button id="simulate" class="simulate" type="button">Simulate disaster</button>
+    <div class="hint">Drag to rotate</div>
+  </main>
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
