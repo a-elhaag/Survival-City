@@ -27,3 +27,9 @@ private:
     std::unique_ptr<Unit> unit_;
     std::string equipment_;
 };
+
+class OxygenUpgrade final : public UnitDecorator {
+public:
+    explicit OxygenUpgrade(std::unique_ptr<Unit> unit)
+        : UnitDecorator(std::move(unit), "Oxygen") {}
+};
