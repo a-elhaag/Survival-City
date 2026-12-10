@@ -33,3 +33,15 @@ public:
     explicit OxygenUpgrade(std::unique_ptr<Unit> unit)
         : UnitDecorator(std::move(unit), "Oxygen") {}
 };
+
+class HeavyToolsUpgrade final : public UnitDecorator {
+public:
+    explicit HeavyToolsUpgrade(std::unique_ptr<Unit> unit)
+        : UnitDecorator(std::move(unit), "Heavy Tools") {}
+};
+
+class MedicalKitUpgrade final : public UnitDecorator {
+public:
+    explicit MedicalKitUpgrade(std::unique_ptr<Unit> unit)
+        : UnitDecorator(std::move(unit), "Medical Kit") {}
+};
