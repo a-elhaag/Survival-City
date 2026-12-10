@@ -2,7 +2,7 @@
 
 **A disaster-response game built around six C++ design patterns.** You command a city with six districts and one emergency headquarters. When an earthquake, fire, or flood hits, you decide which rescue unit to equip, where to send it, and whether to recall it before another district needs help.
 
-![Animated concept preview. An earthquake appears in D3. Ambulance A1 travels from HQ to D3. Undo recalls A1 while the incident stays active.](docs/media/dispatch-preview.gif)
+![Animated concept preview. An earthquake appears in D3. Ambulance A1 travels from HQ to D3. Undo recalls A1 while the incident stays active.](media/dispatch-preview.gif)
 
 *Concept animation of a dispatch and recall. The planned game client renders the city in 3D.*
 
