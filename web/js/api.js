@@ -1,7 +1,8 @@
 // Game rules and fake data. Swap the incident and unit parts for the C++ engine later.
 const DISTRICTS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 const GAME_TIME = 120;
-const MAX_INCIDENTS = 3;
+const MAX_INCIDENTS = 5; // the city gets busier as the day goes on
+const incidentLimit = () => 3 + Math.floor(pressure() * 2.5); // 3 early, up to 5 at night
 const STAR_SCORES = [90, 240, 420];
 let nextId = 0;
 let nextUnit = 0;
@@ -9,7 +10,7 @@ let nextUnit = 0;
 // Factory: one garage per unit type builds the unit. Decorator: upgrades wrap it and stack.
 export const UNIT_TYPES = { Ambulance: "Ambulance", FireTruck: "Fire Truck", Police: "Police" };
 export const UPGRADES = ["Oxygen", "Heavy Tools", "Medical Kit"];
-const MAX_UNITS = 9;
+const MAX_UNITS = 15;
 
 export function buildUnit(type, upgrades = []) {
   if (!UNIT_TYPES[type] || state.garage.length >= MAX_UNITS) return null;
@@ -21,7 +22,7 @@ export function buildUnit(type, upgrades = []) {
 }
 const startingUnits = () => {
   nextUnit = 0;
-  return ["Ambulance", "FireTruck", "Police", "Ambulance", "FireTruck"].map((type) => ({ id: ++nextUnit, type, upgrades: [] }));
+  return ["Ambulance", "FireTruck", "Police", "Ambulance", "FireTruck", "Police", "Ambulance", "FireTruck", "Police"].map((type) => ({ id: ++nextUnit, type, upgrades: [] }));
 };
 // Same text the C++ description() gives: "Fire Truck + Oxygen + Heavy Tools".
 export const describe = (unit) => [UNIT_TYPES[unit.type], ...unit.upgrades].join(" + ");
@@ -69,7 +70,7 @@ function reset(phase) {
     combo: 0,
     garage: startingUnits(),
     incidents: [],
-    plan: "nearest",
+    plan: "critical",
     log: [],
     orders: [], // Command history: every dispatch, newest last
   });
@@ -99,7 +100,7 @@ const pressure = () => 1 - state.time / GAME_TIME;
 function spawn() {
   if (state.phase !== "playing") return null;
   const calm = DISTRICTS.filter((id) => !state.incidents.some((item) => item.district === id));
-  if (!calm.length || state.incidents.length >= MAX_INCIDENTS) return null;
+  if (!calm.length || state.incidents.length >= Math.min(MAX_INCIDENTS, incidentLimit())) return null;
   const total = 38 - 14 * pressure();
   let type = ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)];
   let district = calm[Math.floor(Math.random() * calm.length)];
@@ -131,7 +132,7 @@ export function tick(delta) {
   spawnIn -= delta;
   if (spawnIn <= 0) {
     spawn();
-    spawnIn = 12 - 5 * pressure();
+    spawnIn = 11 - 5.5 * pressure();
   }
 
   for (const incident of state.incidents) {
