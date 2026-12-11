@@ -273,6 +273,7 @@ function announce(text, bad = false) {
   banner.classList.add("show");
 }
 const HURT = () => {
+  if (settings().flashes === false) return;
   const app = $("app");
   app.classList.remove("hurt");
   void app.offsetWidth;
@@ -327,6 +328,41 @@ if (new URLSearchParams(location.search).has("play")) begin();
 else location.replace("start.html");
 
 // Sound on / off
+// ---- Settings panel (the same choices as on the first page) ----
+const SETTINGS_KEY = "survival-city-settings";
+const DEFAULTS = { volume: 1, music: true, effects: true, voice: true, flashes: true };
+function settings() {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") }; } catch { return { ...DEFAULTS }; }
+}
+function saveSettings(next) {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  localStorage.setItem("survival-city-volume", String(next.volume));
+  sound.refresh();
+}
+function drawSettings() {
+  const now = settings();
+  $("s-sound").classList.toggle("on", !sound.muted);
+  $("s-volume").value = Math.round(now.volume * 100);
+  for (const [id, key] of [["s-music", "music"], ["s-effects", "effects"], ["s-voice", "voice"], ["s-flash", "flashes"]]) {
+    $(id).classList.toggle("on", now[key] !== false);
+  }
+}
+const panel = $("settings");
+$("gear").addEventListener("click", (event) => {
+  event.stopPropagation();
+  drawSettings();
+  panel.classList.toggle("shut");
+});
+panel.addEventListener("click", (event) => event.stopPropagation());
+document.addEventListener("click", () => panel.classList.add("shut"));
+$("s-sound").addEventListener("click", () => { sound.setMuted(!sound.muted); showSound(); drawSettings(); });
+$("s-volume").addEventListener("input", (event) => saveSettings({ ...settings(), volume: event.target.value / 100 }));
+for (const [id, key] of [["s-music", "music"], ["s-effects", "effects"], ["s-voice", "voice"], ["s-flash", "flashes"]]) {
+  $(id).addEventListener("click", () => { saveSettings({ ...settings(), [key]: settings()[key] === false }); drawSettings(); });
+}
+$("s-reset").addEventListener("click", () => { saveSettings({ ...DEFAULTS }); sound.setMuted(false); showSound(); drawSettings(); });
+$("s-quit").addEventListener("click", () => { location.href = "start.html"; });
+
 const soundButton = $("sound");
 const showSound = () => (soundButton.textContent = sound.muted ? "🔇" : "🔊");
 showSound();

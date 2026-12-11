@@ -88,7 +88,34 @@
     .flash { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: #cfe0ff; opacity: 0; }
     .flash.on { animation: bolt .7s ease-out; }
     @keyframes bolt { 0% { opacity: .85 } 12% { opacity: .1 } 24% { opacity: .65 } 100% { opacity: 0 } }
-    .mute { position: fixed; top: 40px; right: 16px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+    body.no-beacon .beacon, body.no-beacon .gate::before, body.no-beacon .gate::after { display: none; }
+    body.no-rain #fx { display: none; }
+    /* Top-right buttons: sound and settings */
+    .tools { position: fixed; top: 40px; right: 16px; z-index: 30; display: flex; gap: 10px; }
+    .tool { width: 46px; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,.25); cursor: pointer; font-size: 20px; color: #fff;
+      background: rgba(20,28,56,.7); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(0,0,0,.45); transition: transform .15s, background .15s; }
+    .tool:hover { transform: translateY(-2px) scale(1.07); background: rgba(230,57,70,.85); }
+    .tool.on { background: rgba(230,57,70,.9); }
+    .panel { position: fixed; top: 96px; right: 16px; z-index: 30; width: min(340px, calc(100vw - 32px)); padding: 20px 20px 16px; border-radius: 18px; color: #fff;
+      font-family: system-ui, sans-serif; background: rgba(12,18,40,.92); border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(14px);
+      box-shadow: 0 20px 60px rgba(0,0,0,.6); transform-origin: top right; transition: opacity .2s, transform .2s; }
+    .panel.shut { opacity: 0; transform: scale(.92) translateY(-8px); pointer-events: none; }
+    .panel h3 { margin: 0 0 14px; font-size: 14px; letter-spacing: .3em; text-transform: uppercase; color: #ff8a8a; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 15px; font-weight: 600; }
+    .row small { display: block; font-weight: 400; font-size: 12px; color: #8d9cd0; margin-top: 2px; }
+    .switch { position: relative; flex: none; width: 48px; height: 28px; border-radius: 999px; border: 0; cursor: pointer; background: #3a4468; transition: background .2s; }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+    .switch.on { background: #e63946; }
+    .switch.on::after { transform: translateX(20px); }
+    .slider { width: 140px; accent-color: #e63946; cursor: pointer; }
+    .reset { width: 100%; margin-top: 10px; padding: 11px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #cfd8ff; font: 600 14px system-ui; cursor: pointer; }
+    .reset:hover { background: rgba(255,255,255,.1); }
+    .gate .quiet { display: inline-block; padding: 12px 26px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.07);
+      text-decoration: none; margin-top: 18px; font-weight: 600; transition: background .15s, transform .15s; }
+    .gate .quiet:hover { background: rgba(255,255,255,.18); transform: translateY(-2px); }
+    .gate .buttons { display: flex; flex-direction: column; align-items: center; }
+    .mute { display: none; }
+    .mute-old { position: fixed; top: 40px; right: 16px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
       background: rgba(255,255,255,.14); color: #fff; font-size: 18px; backdrop-filter: blur(6px); }
     /* Tap-to-enter gate (browsers need one click before they allow sound) */
     .gate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
@@ -146,7 +173,19 @@
     </div>
   </div>
 
-  <button class="mute" id="mute" type="button" aria-label="Sound on or off">🔊</button>
+  <div class="tools">
+    <button class="tool" id="mute" type="button" aria-label="Sound on or off" title="Sound on or off">🔊</button>
+    <button class="tool" id="gear" type="button" aria-label="Settings" title="Settings">⚙️</button>
+  </div>
+  <div class="panel shut" id="panel">
+    <h3>Settings</h3>
+    <div class="row"><span>Sound<small>Turn all sound on or off</small></span><button class="switch" id="set-sound" type="button" aria-label="Sound"></button></div>
+    <div class="row"><span>Volume<small>How loud it is</small></span><input class="slider" id="set-volume" type="range" min="0" max="100" step="5"></div>
+    <div class="row"><span>Thunder &amp; lightning<small>Storm sounds and flashes</small></span><button class="switch" id="set-storm" type="button" aria-label="Thunder and lightning"></button></div>
+    <div class="row"><span>Rain &amp; embers<small>Falling rain on the screen</small></span><button class="switch" id="set-rain" type="button" aria-label="Rain and embers"></button></div>
+    <div class="row"><span>Siren lights<small>Red and blue sweeping lights</small></span><button class="switch" id="set-beacon" type="button" aria-label="Siren lights"></button></div>
+    <button class="reset" id="set-reset" type="button">Back to normal</button>
+  </div>
 
   <div class="gate" id="gate">
     <div class="tape top"></div>
@@ -156,8 +195,10 @@
       <div class="kicker">Disaster Response Center</div>
       <div class="name">Survival<em>City</em></div>
       <div class="sub">The city needs a commander</div>
-      <button class="enter" id="enter" type="button">🔊 PRESS TO ENTER</button>
-      <a class="quiet" id="quiet">or enter without sound</a>
+      <div class="buttons">
+        <button class="enter" id="enter" type="button">🔊 PRESS TO ENTER</button>
+        <a class="quiet" id="quiet">🔇 Enter without sound</a>
+      </div>
     </div>
   </div>
   <div class="flash" id="flash"></div>
@@ -211,6 +252,15 @@
 
     const best = Number(localStorage.getItem("survival-city-best") || 0);
     $("best").textContent = best ? `★ YOUR BEST: ${best} POINTS` : "";
+
+    // ---- Settings (remembered in this browser) ----
+    const DEFAULTS = { volume: 0.8, storm: true, rain: true, beacon: true };
+    const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("survival-city-settings") || "{}") };
+    localStorage.setItem("survival-city-volume", String(settings.volume)); // the game reads the same volume
+    const saveSettings = () => {
+      localStorage.setItem("survival-city-settings", JSON.stringify(settings));
+      localStorage.setItem("survival-city-volume", String(settings.volume));
+    };
 
     // ---- Sound: a stormy night in the city (all made in the browser) ----
     const KEY = "survival-city-muted";
@@ -280,7 +330,7 @@
       burst({ from: 1500, to: 200, seconds: 0.25, volume: 0.25 * size, kind: "white", type: "bandpass" });
     };
     const thunder = () => {
-      if (!hear()) return;
+      if (!hear() || !settings.storm) return;
       $("flash").classList.remove("on"); void $("flash").offsetWidth; $("flash").classList.add("on");
       const pan = Math.random() * 1.2 - 0.6;
       burst({ from: 2500, to: 600, seconds: 0.3, volume: 0.3, kind: "white", type: "bandpass", pan });             // the crack
@@ -291,7 +341,7 @@
       if (A.on) return;
       A.ctx = new AudioContext();
       A.out = A.ctx.createGain();
-      A.out.gain.value = A.muted ? 0 : 1;
+      A.out.gain.value = A.muted ? 0 : settings.volume;
       A.out.connect(A.ctx.destination);
       A.on = true;
       bed("brown", "lowpass", 380, 0.16);                    // city rumble
@@ -331,15 +381,42 @@
       // thunder and lightning now and then
       (function storm() { setTimeout(() => { thunder(); storm(); }, 8000 + Math.random() * 6000); })();
     };
-    const showMute = () => { $("mute").textContent = A.muted ? "🔇" : "🔊"; };
-    showMute();
-    $("mute").onclick = () => {
-      A.muted = !A.muted;
-      localStorage.setItem(KEY, A.muted ? "1" : "0");
-      if (!A.on && !A.muted) startSound();
-      if (A.out) A.out.gain.value = A.muted ? 0 : 1;
+    const applyVolume = () => { if (A.out) A.out.gain.value = A.muted ? 0 : settings.volume; };
+    const showMute = () => {
+      $("mute").textContent = A.muted ? "🔇" : "🔊";
+      $("set-sound").classList.toggle("on", !A.muted);
+    };
+    const setMuted = (value) => {
+      A.muted = value;
+      localStorage.setItem(KEY, value ? "1" : "0");
+      if (!A.on && !value) startSound();
+      applyVolume();
+      if (value && "speechSynthesis" in window) speechSynthesis.cancel();
       showMute();
     };
+    $("mute").onclick = () => setMuted(!A.muted);
+
+    // The settings panel
+    const showSettings = () => {
+      $("set-volume").value = Math.round(settings.volume * 100);
+      $("set-storm").classList.toggle("on", settings.storm);
+      $("set-rain").classList.toggle("on", settings.rain);
+      $("set-beacon").classList.toggle("on", settings.beacon);
+      document.body.classList.toggle("no-rain", !settings.rain);
+      document.body.classList.toggle("no-beacon", !settings.beacon);
+      showMute();
+    };
+    $("gear").onclick = (e) => { e.stopPropagation(); $("panel").classList.toggle("shut"); $("gear").classList.toggle("on", !$("panel").classList.contains("shut")); };
+    $("panel").onclick = (e) => e.stopPropagation();
+    document.addEventListener("click", () => { $("panel").classList.add("shut"); $("gear").classList.remove("on"); });
+    $("set-sound").onclick = () => setMuted(!A.muted);
+    $("set-volume").oninput = (e) => { settings.volume = e.target.value / 100; saveSettings(); applyVolume(); };
+    $("set-storm").onclick = () => { settings.storm = !settings.storm; saveSettings(); showSettings(); };
+    $("set-rain").onclick = () => { settings.rain = !settings.rain; saveSettings(); showSettings(); };
+    $("set-beacon").onclick = () => { settings.beacon = !settings.beacon; saveSettings(); showSettings(); };
+    $("set-reset").onclick = () => { Object.assign(settings, DEFAULTS); saveSettings(); setMuted(false); showSettings(); };
+    showSettings();
+
     const enter = (withSound) => {
       $("gate").classList.add("hide");
       document.body.classList.add("play");
