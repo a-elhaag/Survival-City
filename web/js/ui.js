@@ -1,4 +1,4 @@
-import { state, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome } from "./api.js";
+import { state, UNIT_TYPES, UPGRADES, buildUnit, upgradeUnit, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome } from "./api.js";
 import { createCity } from "./city.js";
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +39,38 @@ function showEnd() {
   $("stars").hidden = false;
   $("screen").hidden = false;
 }
+
+// Garage panel: build units (Factory) and add equipment (Decorator).
+function drawGarage() {
+  const panel = $("garage");
+  if (panel.hidden) return;
+  $("build").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
+    const button = document.createElement("button");
+    button.textContent = "+ " + name;
+    button.onclick = () => { buildUnit(type); drawGarage(); };
+    return button;
+  }));
+  $("fleet").replaceChildren(...state.garage.map((unit) => {
+    const row = document.createElement("li");
+    const title = document.createElement("b");
+    title.textContent = describe(unit);
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    for (const name of UPGRADES) {
+      const chip = document.createElement("button");
+      chip.textContent = name;
+      chip.className = unit.upgrades.includes(name) ? "on" : "";
+      chip.onclick = () => { upgradeUnit(unit.id, name); drawGarage(); };
+      chips.append(chip);
+    }
+    row.append(title, chips);
+    return row;
+  }));
+}
+$("menu").addEventListener("click", () => {
+  $("garage").hidden = !$("garage").hidden;
+  drawGarage();
+});
 
 function onBuildingClick(district) {
   const incident = sendTeam(district);
