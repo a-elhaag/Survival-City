@@ -27,6 +27,11 @@ function reset(phase) {
 reset("ready");
 
 export const startGame = () => reset("playing");
+// How much of the day has passed, and what to call that part of it.
+export const dayProgress = () => (state.phase === "ready" ? 0.05 : 1 - state.time / GAME_TIME);
+export const dayName = () =>
+  [[0.25, "🌅 Morning"], [0.6, "☀️ Noon"], [0.85, "🌇 Evening"], [Infinity, "🌙 Night"]]
+    .find(([until]) => dayProgress() < until)[1];
 export const units = () => state.teams * VEHICLES_PER_TEAM;
 export const stars = () => STAR_SCORES.filter((score) => state.score >= score).length;
 

@@ -37,9 +37,36 @@ function windowTexture() {
 }
 const windows = windowTexture();
 
+// The same layout as the window, black except for the glass, so only windows light up.
+function glassTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#000000";
+  pen.fillRect(0, 0, 64, 64);
+  pen.fillStyle = "#ffffff";
+  pen.fillRect(16, 14, 32, 36);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+const glass = glassTexture();
+const walls = [];
+const lampGlows = [];
+
+// 0 is daylight, 1 is night.
+export function lightUp(night) {
+  for (const { material, share } of walls) material.emissiveIntensity = night * share;
+  for (const glow of lampGlows) glow.opacity = night * 0.85;
+}
+
 // A box with windows on its four sides. Returns its [wall, roof] materials.
 export function makeBlock(group, color, roofColor, width, height, depth, y = 0) {
-  const wall = new THREE.MeshLambertMaterial({ color, map: windows });
+  const wall = new THREE.MeshLambertMaterial({
+    color, map: windows, emissive: "#ffcf73", emissiveMap: glass, emissiveIntensity: 0,
+  });
+  // Some buildings have their lights low, so the night city is not uniform.
+  walls.push({ material: wall, share: 0.25 + ((walls.length * 7) % 10) / 11 });
   const roof = matte(roofColor);
   const geometry = new THREE.BoxGeometry(width, height, depth);
   const uv = geometry.attributes.uv;
@@ -113,6 +140,12 @@ export function addStreets(scene, random) {
     for (const [x, z] of [[at, 3.7], [-at, -3.7], [3.7, -at], [-3.7, at]]) {
       add(scene, new THREE.CylinderGeometry(0.09, 0.12, 3, 8), pole, x, 1.5, z);
       add(scene, new THREE.SphereGeometry(0.28, 10, 8), lamp, x, 3.1, z, false);
+      // A soft pool of light on the pavement, only seen after dark.
+      const pool = new THREE.MeshBasicMaterial({
+        color: "#ffd27a", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      add(scene, new THREE.CircleGeometry(2.2, 24).rotateX(-Math.PI / 2), pool, x, 0.16, z, false);
+      lampGlows.push(pool);
     }
   }
 
