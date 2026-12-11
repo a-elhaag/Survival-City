@@ -1,6 +1,6 @@
 import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
-import { request, subscribe } from "./engine.js";
+import { request, subscribe, ready } from "./engine.js";
 import { sound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -324,7 +324,7 @@ render();
 requestAnimationFrame(frame);
 
 // The game starts from the first page (start.html). Opening this page directly goes there.
-if (new URLSearchParams(location.search).has("play")) begin();
+if (new URLSearchParams(location.search).has("play")) ready.then(begin);
 else location.replace("start.html");
 
 // Sound on / off
