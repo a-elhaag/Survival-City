@@ -253,7 +253,7 @@ Server::Server()
     sensor.attach(stream);
 }
 
-std::string Server::addUnit(const std::string& type, const std::vector<std::string>& upgrades) {
+std::string Server::addUnit(const std::string& type, const std::vector<std::string>& upgrades, bool announce) {
     for (const auto& name : upgrades) {
         if (name != "Oxygen" && name != "Heavy Tools" && name != "Medical Kit") {
             throw std::invalid_argument("Unknown equipment: " + name);
@@ -271,8 +271,21 @@ std::string Server::addUnit(const std::string& type, const std::vector<std::stri
     auto unit = UnitFactory::garageFor(type).prepareUnit(equip);
     std::string description = unit->description();
     std::string id = center.addUnit(std::move(unit));
-    log.add("unit", description + " created");
+    if (announce) log.add("unit", description + " created");
     return id;
+}
+
+void Server::newGame() {
+    std::lock_guard<std::mutex> guard(mutex);
+    for (const auto& incident : center.activeIncidents()) center.resolveIncident(incident.id);
+    for (const auto& unit : center.snapshot().units) center.removeUnit(unit.id);
+    assignments.clear();
+    groups.clear();
+    plan.setPlan(std::make_unique<MostCriticalFirst>());
+    for (int i = 0; i < 3; ++i) {
+        for (const char* type : {"Ambulance", "FireTruck", "Police"}) addUnit(type, {}, false);
+    }
+    log.add("game", "New game: 9 units ready");
 }
 
 std::optional<Disaster> Server::simulate() {
@@ -439,12 +452,38 @@ void registerRoutes(httplib::Server& http, Server& app) {
         std::string id = jsonString(req.body, "incidentId");
         auto incident = findIncident(app, id);
         if (!incident) return send(res, 404, errorJson("No active incident with that id"));
+        // Every unit of the crew goes home, not only the first one the HQ remembers.
         for (const auto& unit : app.center.snapshot().units) {
-            if (unit.incident == id && app.assignments.count(unit.id)) app.assignments[unit.id]->finish(id);
+            if (unit.incident != id) continue;
+            if (app.assignments.count(unit.id)) app.assignments[unit.id]->finish(id);
+            app.center.releaseUnit(unit.id);
         }
         app.center.resolveIncident(id);
         app.log.add("rescue", incident->district + ": " + std::to_string(incident->peopleAtRisk) + " saved");
         send(res, 200, "{\"resolved\":" + quote(id) + "}");
+    });
+
+    // POST /api/reset (extra): the game starts a new day. Everything goes back to the start.
+    http.Post("/api/reset", [&](const httplib::Request&, httplib::Response& res) {
+        app.newGame();
+        send(res, 200, stateJson(app));
+    });
+
+    // POST /api/expire (extra): nobody came in time. The incident is lost and its units are freed.
+    http.Post("/api/expire", [&](const httplib::Request& req, httplib::Response& res) {
+        std::lock_guard<std::mutex> guard(app.mutex);
+        std::string id = jsonString(req.body, "incidentId");
+        auto incident = findIncident(app, id);
+        if (!incident) return send(res, 404, errorJson("No active incident with that id"));
+        // Every unit of the crew goes home, not only the first one the HQ remembers.
+        for (const auto& unit : app.center.snapshot().units) {
+            if (unit.incident != id) continue;
+            if (app.assignments.count(unit.id)) app.assignments[unit.id]->finish(id);
+            app.center.releaseUnit(unit.id);
+        }
+        app.center.resolveIncident(id);
+        app.log.add("lost", "Too late in " + incident->district);
+        send(res, 200, "{\"expired\":" + quote(id) + "}");
     });
 
     // GET /api/log
