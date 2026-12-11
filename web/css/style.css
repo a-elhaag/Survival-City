@@ -233,3 +233,44 @@ body {
 }
 .order span:first-child { background: #2f6fb0; color: #fff; }
 @keyframes slide { from { opacity: 0; transform: translateY(8px); } }
+
+.alerts {
+  position: absolute;
+  z-index: 1;
+  top: 52px;
+  right: 9px;
+  width: 230px;
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+.alert {
+  padding: 8px 10px;
+  border: 1px solid rgb(0 0 0 / 0.06);
+  border-left: 4px solid #2f6fb0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.14);
+  animation: arrive 0.4s ease-out, leave 0.6s ease-in 4.4s forwards;
+}
+.alert.disaster, .alert.lost { border-left-color: #d6403a; }
+.alert.rescue { border-left-color: #3f9a5f; }
+.alert b { display: block; font-size: 12px; }
+.alert .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.alert .chips span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e8f0f9;
+  color: #24578a;
+  font-size: 10px;
+  animation: pop 0.3s ease-out backwards;
+}
+@keyframes arrive { from { opacity: 0; transform: translateX(40px); } }
+@keyframes leave { to { opacity: 0; transform: translateX(40px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.3); } }
+
+.garage .log-title { margin: 10px 0 6px; }
+.log { list-style: none; display: grid; gap: 3px; font-size: 11px; color: #4a453f; }
+.log li { padding: 3px 6px; border-radius: 5px; background: #f6f3ee; }
+.log li small { color: #9a948b; margin-right: 4px; }
+.log li.disaster { background: #fbe9e7; }

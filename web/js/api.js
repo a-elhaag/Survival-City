@@ -15,6 +15,7 @@ export function buildUnit(type) {
   if (!UNIT_TYPES[type] || state.garage.length >= MAX_UNITS) return null;
   const unit = { id: ++nextUnit, type, upgrades: [] };
   state.garage.push(unit);
+  notify("unit", `${UNIT_TYPES[type]} created`);
   return unit;
 }
 const startingUnits = () => {
@@ -27,8 +28,32 @@ export function upgradeUnit(id, name) {
   const unit = state.garage.find((item) => item.id === id);
   if (!unit || !UPGRADES.includes(name) || unit.upgrades.includes(name)) return null;
   unit.upgrades.push(name);
+  notify("unit", `${describe(unit)}`);
   return unit;
 }
+
+// Observer: the sensor (this file) knows nothing about who listens. Each listener has update(event).
+const observers = [];
+export const attach = (observer) => observers.push(observer);
+export const detach = (observer) => observers.splice(observers.indexOf(observer), 1);
+function notify(kind, text, extra = {}) {
+  const event = { id: state.log.length + 1, kind, text, at: Math.round(state.time), notified: [], ...extra };
+  state.log.push(event);
+  for (const observer of [...observers]) observer.update(event);
+  return event;
+}
+
+// The three departments that react to every disaster.
+const department = (name, reaction) => ({
+  name,
+  update(event) {
+    if (event.kind === "disaster") event.notified.push(name);
+    if (event.kind === "disaster") event.reactions.push(`${name}: ${reaction(event)}`);
+  },
+});
+attach(department("Hospital", (event) => `preparing beds for ${event.people} people`));
+attach(department("Fire Station", (event) => (event.type === "Earthquake" ? "heavy rescue crews ready" : "trucks on standby")));
+attach(department("Police", (event) => `securing ${event.district}`));
 
 export const state = {};
 let spawnIn = 0;
@@ -44,6 +69,7 @@ function reset(phase) {
     garage: startingUnits(),
     incidents: [],
     plan: "nearest",
+    log: [],
     orders: [], // Command history: every dispatch, newest last
   });
   spawnIn = 0.5;
@@ -81,7 +107,7 @@ function spawn() {
     if (shore.length) district = shore[Math.floor(Math.random() * shore.length)];
     else type = "Fire";
   }
-  state.incidents.push({
+  const incident = {
     id: ++nextId,
     district,
     type,
@@ -89,7 +115,9 @@ function spawn() {
     left: total,
     people: 3 + Math.floor(Math.random() * 4), // 3 to 6 people trapped
     assigned: false,
-  });
+  };
+  state.incidents.push(incident);
+  notify("disaster", `${type} in ${district}: ${incident.people} trapped`, { district, type, people: incident.people, reactions: [] });
 }
 
 // Moves the clock forward. Returns the districts that ran out of time.
@@ -107,6 +135,7 @@ export function tick(delta) {
   }
   const lost = state.incidents.filter((incident) => incident.left <= 0);
   state.incidents = state.incidents.filter((incident) => incident.left > 0);
+  for (const incident of lost) notify("lost", `Too late in ${incident.district}`, { district: incident.district });
   if (lost.length) {
     state.hearts = Math.max(0, state.hearts - lost.length);
     state.combo = 0;
@@ -128,6 +157,7 @@ export function sendTeam(district) {
   incident.crew = Object.keys(KIND).map(freeOf);
   incident.crew.forEach((unit) => (unit.busy = true));
   state.orders.push(incident);
+  notify("dispatch", `Team sent to ${district}`, { district });
   return incident;
 }
 
@@ -141,6 +171,7 @@ export function rescued(incident) {
   state.score += points;
   state.saved += incident.people;
   state.incidents = state.incidents.filter((item) => item !== incident);
+  notify("rescue", `${incident.district}: ${incident.people} saved, +${points}`, { district: incident.district });
   return points;
 }
 
@@ -170,6 +201,7 @@ export function undoLast() {
   incident.assigned = false; // its countdown starts again where it stopped
   teamHome(incident.crew);
   incident.crew = null;
+  notify("undo", `Order to ${incident.district} undone`, { district: incident.district });
   return incident;
 }
 
@@ -182,5 +214,7 @@ export const PLANS = {
 };
 export const rescueOrder = () => state.incidents.filter((incident) => !incident.assigned).sort(PLANS[state.plan].sort);
 export const setPlan = (key) => {
-  if (PLANS[key]) state.plan = key;
+  if (!PLANS[key] || state.plan === key) return;
+  state.plan = key;
+  notify("plan", `Plan: ${PLANS[key].name}`);
 };
