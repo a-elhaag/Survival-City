@@ -1,4 +1,4 @@
-import { state, UNIT_TYPES, UPGRADES, buildUnit, upgradeUnit, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome, canUndo, undoLast, PLANS, setPlan, rescueOrder } from "./api.js";
+import { state, UNIT_TYPES, UPGRADES, buildUnit, upgradeUnit, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome, canUndo, undoLast, PLANS, setPlan, rescueOrder, attach } from "./api.js";
 import { createCity } from "./city.js";
 
 const $ = (id) => document.getElementById(id);
@@ -96,7 +96,42 @@ function drawGarage() {
 $("menu").addEventListener("click", () => {
   $("garage").hidden = !$("garage").hidden;
   drawGarage();
+  drawLog();
 });
+
+// Observer: the screen is one more listener. It shows an alert card and keeps the event log fresh.
+const ALERT_TITLES = { disaster: "🚨 Disaster alert", lost: "💔 Too late", rescue: "✅ Rescue done", dispatch: "🚒 Team dispatched", undo: "⏪ Order undone" };
+attach({
+  name: "Screen",
+  update(event) {
+    drawLog();
+    if (!ALERT_TITLES[event.kind]) return;
+    const card = document.createElement("div");
+    card.className = `alert ${event.kind}`;
+    card.innerHTML = `<b>${ALERT_TITLES[event.kind]}</b>${event.text}`;
+    if (event.kind === "disaster") {
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      event.notified.forEach((name, i) => {
+        const chip = document.createElement("span");
+        chip.textContent = `${name} notified`;
+        chip.title = event.reactions[i];
+        chip.style.animationDelay = `${0.4 + i * 0.35}s`;
+        chips.append(chip);
+      });
+      card.append(chips);
+    }
+    $("alerts").prepend(card);
+    setTimeout(() => card.remove(), 5000);
+    while ($("alerts").children.length > 4) $("alerts").lastChild.remove();
+  },
+});
+
+function drawLog() {
+  if ($("garage").hidden) return;
+  $("log").replaceChildren(...state.log.slice(-10).reverse().map((event) =>
+    Object.assign(document.createElement("li"), { className: event.kind, innerHTML: `<small>${event.at}s</small>${event.text}` })));
+}
 
 function onBuildingClick(district) {
   const incident = sendTeam(district);
