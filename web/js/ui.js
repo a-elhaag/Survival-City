@@ -78,7 +78,9 @@ function showEnd() {
   sound.say(lost ? "Game over. The city needed you." : "Day complete. Well done, commander.");
   set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
   set("text", `${lost ? "Too many places were left without help. " : ""}${state.score} points · ${state.saved} people saved`);
-  set("start", "Play again");
+  set("start", "▶ Play again");
+  $("exit").hidden = false;
+  $("ask").hidden = false;
   if (state.score > best()) localStorage.setItem(BEST, state.score);
   $("stars").hidden = false;
   $("screen").hidden = false;
@@ -259,9 +261,12 @@ function begin() {
   startGame();
   drawGarage();
   $("screen").hidden = true;
+  $("exit").hidden = true;
+  $("ask").hidden = true;
   render();
 }
 $("start").addEventListener("click", begin);
+$("exit").addEventListener("click", () => { location.href = "start.html"; }); // back to the first page
 
 // A short announcement in the middle of the screen.
 function announce(text, bad = false) {

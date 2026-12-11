@@ -100,6 +100,13 @@ body {
   cursor: pointer;
 }
 
+.card .ask { font-weight: 600; color: #555; }
+.choices { display: flex; gap: 12px; margin-top: 4px; }
+.card .choices button { min-width: 130px; padding: 11px 24px; font-size: 15px; transition: transform .15s, box-shadow .15s; }
+.card .choices button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgb(0 0 0 / 0.22); }
+.card .choices .quit { background: #fff; color: #444; border: 2px solid #ccc; }
+.card .choices .quit:hover { background: #f4f1ec; }
+
 .tag.urgent { background: #d6403a; border-color: #d6403a; color: #fff; }
 
 .popup {
