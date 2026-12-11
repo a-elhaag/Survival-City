@@ -1,6 +1,7 @@
 import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
 import { request, subscribe } from "./engine.js";
+import { sound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 // Pressing a building asks for help. Waiting calls are served by priority (the current playbook),
@@ -22,6 +23,10 @@ function render() {
   set("score", state.score);
   set("time", dayName());
   city.setDay(dayProgress());
+  // Music gets tenser with more disasters; the engine hum follows the vehicles that are out.
+  const out = state.phase === "playing" ? state.garage.filter((unit) => unit.busy).length : 0;
+  sound.tension(state.incidents.length / 4, dayProgress() > 0.6);
+  sound.engine(out ? 0.3 + 0.7 * Math.min(1, out / 9) : 0);
   set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
   $("undo").disabled = !canUndo();
   set("combo", `Combo x${state.combo}`);
@@ -67,6 +72,8 @@ function showEnd() {
   const lost = !state.hearts;
   $("screen").classList.toggle("over", lost);
   set("title", lost ? "GAME OVER" : "You kept the city safe all day!");
+  sound.music(false);
+  sound.play(lost ? "gameover" : "win");
   set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
   set("text", `${lost ? "Too many places were left without help. " : ""}${state.score} points · ${state.saved} people saved`);
   set("start", "Play again");
@@ -123,8 +130,11 @@ $("menu").addEventListener("click", () => {
 
 // Observer: the screen is one more listener. It shows an alert card and keeps the event log fresh.
 const ALERT_TITLES = { disaster: "🚨 Disaster alert", lost: "💔 Too late", rescue: "✅ Rescue done", dispatch: "🚒 Team dispatched", undo: "⏪ Order undone" };
+// Each kind of event has its own sound.
+const EVENT_SOUNDS = { dispatch: "dispatch", undo: "rewind", rescue: "cheer", lost: "sad", unit: "ding", plan: "tick" };
 subscribe((event) => {
   {
+    sound.play(event.kind === "disaster" ? event.type : EVENT_SOUNDS[event.kind]);
     drawLog();
     if (!ALERT_TITLES[event.kind]) return;
     const card = document.createElement("div");
@@ -237,6 +247,7 @@ const BEST = "survival-city-best";
 const best = () => Number(localStorage.getItem(BEST)) || 0;
 
 function begin() {
+  sound.music(true);
   city.reset();
   requested.clear();
   startGame();
@@ -283,7 +294,10 @@ function frame(now) {
     render();
     const name = dayName();
     if (name !== lastName) {
-      if (WAVES[name]) announce(WAVES[name]);
+      if (WAVES[name]) {
+        announce(WAVES[name]);
+        sound.play("chime");
+      }
       lastName = name;
     }
     if (state.phase === "over" && !ending) {
@@ -305,3 +319,12 @@ requestAnimationFrame(frame);
 // The game starts from the first page (start.html). Opening this page directly goes there.
 if (new URLSearchParams(location.search).has("play")) begin();
 else location.replace("start.html");
+
+// Sound on / off
+const soundButton = $("sound");
+const showSound = () => (soundButton.textContent = sound.muted ? "🔇" : "🔊");
+showSound();
+soundButton.addEventListener("click", () => {
+  sound.toggle();
+  showSound();
+});

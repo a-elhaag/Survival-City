@@ -7,82 +7,302 @@
   <link rel="icon" href="data:,">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; overflow: hidden; font: 14px/18px system-ui, sans-serif; color: #3b2d1d; }
-    /* The sky goes from morning to night and back, like one game day. */
-    body { background: linear-gradient(#ffd9a8, #f6e6d0); animation: day 24s ease-in-out infinite alternate; }
+    html, body { height: 100%; overflow: hidden; font: 14px/18px system-ui, sans-serif; color: #3b2d1d; user-select: none; }
+
+    /* One game day passes behind the page: morning, noon, evening, night. */
+    body { animation: day 28s ease-in-out infinite alternate; background: linear-gradient(#ffd9a8, #f6e6d0); }
     @keyframes day {
       0% { background: linear-gradient(#ffd9a8, #f6e6d0); }
-      45% { background: linear-gradient(#8ec5f0, #e8f1f8); }
-      75% { background: linear-gradient(#f3a15c, #f7d7b0); }
-      100% { background: linear-gradient(#0f1b3d, #2b3b66); }
+      40% { background: linear-gradient(#7fbdf0, #e8f1f8); }
+      70% { background: linear-gradient(#f08a4b, #f7d7b0); }
+      100% { background: linear-gradient(#0b1533, #2b3b66); }
     }
-    .skyline { position: fixed; left: 0; right: 0; bottom: 0; height: 46%; }
-    .skyline i { position: absolute; bottom: 0; background-color: #6d5a49; border-radius: 3px 3px 0 0; }
-    .skyline i::after { content: ""; position: absolute; inset: 8px 6px; background: repeating-linear-gradient(0deg, transparent 0 9px, rgb(255 226 150 / 0.75) 9px 14px) , transparent; mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 14px); -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 14px); }
-    .road { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: #4a4d54; }
-    .road::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; border-top: 4px dashed #e8b93c; }
-    .car { position: fixed; bottom: 14px; width: 54px; height: 22px; border-radius: 6px; animation: drive 9s linear infinite; }
-    .car::before { content: ""; position: absolute; left: 12px; right: 10px; top: -10px; height: 12px; border-radius: 6px 6px 0 0; background: inherit; filter: brightness(1.1); }
-    .car.police { background: #1f2f57; animation-duration: 6s; }
-    .car.police::after { content: ""; position: absolute; left: 20px; top: -16px; width: 14px; height: 6px; border-radius: 3px; animation: lights 0.5s infinite alternate; }
-    @keyframes drive { from { left: -80px; } to { left: 105vw; } }
-    @keyframes lights { from { background: #ff3b30; box-shadow: 0 0 12px #ff3b30; } to { background: #3d9bff; box-shadow: 0 0 12px #3d9bff; } }
+    .stars { position: fixed; inset: 0 0 40% 0; animation: nightonly 28s ease-in-out infinite alternate; opacity: 0; }
+    .stars i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; animation: twinkle 2s infinite alternate; }
+    @keyframes nightonly { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
+    @keyframes twinkle { to { opacity: 0.25; transform: scale(0.6); } }
+    .sun { position: fixed; left: 0; top: 0; font-size: 54px; animation: arc 28s ease-in-out infinite alternate; }
+    @keyframes arc { 0% { transform: translate(8vw, 38vh); } 40% { transform: translate(48vw, 6vh); } 100% { transform: translate(88vw, 34vh) rotate(40deg); } }
+    .cloud { position: fixed; font-size: 54px; opacity: 0.85; animation: float linear infinite; }
+    @keyframes float { from { left: -120px; } to { left: 105vw; } }
 
-    main { position: fixed; inset: 0; display: grid; place-items: center; padding-bottom: 60px; }
-    .card { width: min(480px, 92%); padding: 28px 32px 24px; border-radius: 22px; background: rgb(255 255 255 / 0.95); box-shadow: 0 20px 60px rgb(60 45 25 / 0.35); text-align: center; animation: rise 0.8s ease-out; }
-    .siren { font-size: 54px; line-height: 60px; animation: flash 0.9s infinite alternate; }
-    h1 { font-size: 44px; line-height: 48px; letter-spacing: -1px; }
-    .sub { margin-top: 2px; color: #8a7a68; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
-    .how { list-style: none; display: grid; gap: 8px; margin: 20px 0; text-align: left; }
-    .how li { display: flex; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 12px; background: #f6f1e8; }
-    .how b { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #d6403a; color: #fff; display: grid; place-items: center; font-size: 13px; }
-    .how .d { background: #3b2d1d; font-size: 11px; width: auto; padding: 0 8px; border-radius: 999px; height: 20px; }
-    .go { display: inline-block; padding: 13px 38px; border-radius: 999px; background: #d6403a; color: #fff; font: 700 17px system-ui, sans-serif; text-decoration: none; box-shadow: 0 6px 18px rgb(214 64 58 / 0.45); animation: beat 1.4s ease-in-out infinite; }
-    .go:hover { background: #c2342f; }
+    /* Alert ticker */
+    .ticker { position: fixed; top: 0; left: 0; right: 0; height: 32px; background: #c2342f; color: #fff; overflow: hidden; z-index: 5; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); }
+    .ticker div { position: absolute; white-space: nowrap; line-height: 32px; font-weight: 700; letter-spacing: 1px; animation: ticker 26s linear infinite; }
+    @keyframes ticker { from { left: 100%; } to { left: -140%; } }
+
+    /* The city */
+    .skyline { position: fixed; left: 0; right: 0; bottom: 56px; height: 52%; }
+    .b { position: absolute; bottom: 0; border-radius: 3px 3px 0 0; }
+    .b::after { content: ""; position: absolute; inset: 8px 6px; background: rgb(255 226 150 / 0.8); -webkit-mask: radial-gradient(circle, #000 55%, transparent 60%) 0 0 / 14px 14px; mask: radial-gradient(circle, #000 55%, transparent 60%) 0 0 / 14px 14px; }
+    .b.fire { cursor: pointer; }
+    .b.quake { animation: quake 0.35s infinite; transform-origin: bottom; }
+    @keyframes quake { 25% { transform: rotate(-1.4deg) translateX(-2px); } 75% { transform: rotate(1.4deg) translateX(2px); } }
+    .flames { position: absolute; left: 50%; top: -30px; translate: -50% 0; font-size: 34px; animation: flicker 0.35s infinite alternate; pointer-events: none; white-space: nowrap; }
+    .flames.out { animation: none; opacity: 0; transition: opacity 0.4s; }
+    @keyframes flicker { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.25) rotate(5deg); } }
+    .puff { position: absolute; font-size: 28px; animation: smoke 2.6s ease-out infinite; opacity: 0; pointer-events: none; }
+    @keyframes smoke { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(26px, -90px) scale(1.7); } }
+    .pop { position: absolute; z-index: 4; font: 700 15px system-ui, sans-serif; color: #fff; background: #3f9a5f; padding: 3px 10px; border-radius: 999px; animation: up 1.2s ease-out forwards; pointer-events: none; }
+    @keyframes up { to { transform: translateY(-50px); opacity: 0; } }
+    .tip { position: absolute; font: 700 11px system-ui, sans-serif; background: #fff; color: #c2342f; padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); animation: bob 0.8s infinite alternate; pointer-events: none; white-space: nowrap; }
+    @keyframes bob { to { transform: translateY(-5px); } }
+
+    .road { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: #4a4d54; z-index: 2; }
+    .road::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; border-top: 4px dashed #e8b93c; }
+    .veh { cursor: pointer; position: fixed; bottom: 12px; font-size: 38px; z-index: 3; animation: drive linear infinite; }
+    .veh.back { animation-name: driveback; }
+    @keyframes drive { from { left: -80px; } to { left: 105vw; } }
+    @keyframes driveback { from { left: 105vw; } to { left: -80px; } }
+    .heli { position: fixed; top: 18vh; font-size: 54px; z-index: 3; animation: fly 16s linear infinite; }
+    .heli span { position: absolute; left: 20px; top: 46px; font-size: 22px; animation: dangle 1s ease-in-out infinite alternate; transform-origin: top; }
+    @keyframes fly { from { left: -100px; } to { left: 105vw; } }
+    @keyframes dangle { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+
+    /* Flood wave that rolls in over the road */
+    .wave { position: fixed; bottom: 0; left: -10%; width: 120%; height: 40px; z-index: 4; background: repeating-radial-gradient(circle at 20px 40px, #3d86bd 0 18px, transparent 19px 38px); opacity: 0; animation: flood 14s ease-in-out infinite; pointer-events: none; }
+    @keyframes flood { 0%, 55% { opacity: 0; transform: translate(-30px, 40px); } 65% { opacity: 0.9; transform: translate(0, -10px); } 80% { opacity: 0.9; transform: translate(30px, -6px); } 95%, 100% { opacity: 0; transform: translate(60px, 40px); } }
+
+    /* The card */
+    main { position: fixed; inset: 32px 0 0 0; display: grid; place-items: center; z-index: 6; padding-bottom: 70px; pointer-events: none; }
+    .card { pointer-events: auto; width: min(500px, 92%); padding: 20px 30px 22px; border-radius: 24px; background: rgb(255 255 255 / 0.95); box-shadow: 0 20px 60px rgb(60 45 25 / 0.4); text-align: center; animation: rise 0.8s ease-out; }
+    .siren { font-size: 46px; line-height: 50px; animation: flash 0.9s infinite alternate; }
+    h1 { font-size: 46px; line-height: 50px; letter-spacing: -1px; display: flex; justify-content: center; flex-wrap: wrap; }
+    h1 span { display: inline-block; animation: hop 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * 0.08s); }
+    h1 span.gap { width: 14px; }
+    @keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-9px) rotate(-3deg); color: #c2342f; } }
+    .sub { margin-top: 2px; color: #8a7a68; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; }
+    .crew { display: flex; gap: 8px; justify-content: center; margin: 16px 0 12px; }
+    .crew div { flex: 1; padding: 8px 4px; border-radius: 14px; background: #f6f1e8; transition: transform 0.2s, background 0.2s; cursor: default; }
+    .crew div:hover { transform: translateY(-6px) rotate(-2deg); background: #fde5e6; }
+    .crew b { display: block; font-size: 30px; line-height: 34px; }
+    .crew small { display: block; font-size: 11px; line-height: 14px; color: #6b5d4f; }
+    .how { list-style: none; display: grid; gap: 6px; margin-bottom: 16px; text-align: left; }
+    .how li { display: flex; gap: 10px; align-items: center; padding: 7px 11px; border-radius: 12px; background: #f6f1e8; font-size: 13px; line-height: 16px; }
+    .how b { flex: none; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: #d6403a; color: #fff; display: grid; place-items: center; font-size: 12px; }
+    .how b.d { background: #3b2d1d; font-size: 10px; }
+    .go { position: relative; overflow: hidden; display: inline-block; padding: 14px 42px; border: 0; border-radius: 999px; background: #d6403a; color: #fff; font: 800 18px system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 0 #9f2b27, 0 12px 24px rgb(214 64 58 / 0.4); animation: beat 1.4s ease-in-out infinite; transition: transform 0.1s; }
+    .go:hover { background: #e24a43; }
+    .go:active { transform: translateY(5px); box-shadow: 0 1px 0 #9f2b27; }
     .best { margin-top: 14px; color: #8a7a68; font-size: 12px; }
+    .hearts { letter-spacing: 3px; }
     @keyframes rise { from { opacity: 0; transform: translateY(30px) scale(0.96); } }
-    @keyframes flash { from { filter: drop-shadow(0 0 0 #ff3b30); transform: scale(1); } to { filter: drop-shadow(0 0 16px #ff3b30); transform: scale(1.12); } }
-    @keyframes beat { 50% { transform: scale(1.06); } }
+    @keyframes flash { from { filter: drop-shadow(0 0 0 #ff3b30); transform: scale(1); } to { filter: drop-shadow(0 0 16px #ff3b30); transform: scale(1.14); } }
+    @keyframes beat { 50% { transform: scale(1.05); } }
+
+    .mute { position: fixed; top: 40px; right: 12px; z-index: 8; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 3px 10px rgb(0 0 0 / 0.25); }
+    .mute:hover { transform: scale(1.1); }
+    .crew div, .b.quake { cursor: pointer; }
+
+    /* Siren wipe when the game starts */
+    .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; display: grid; place-items: center; color: #fff; font: 900 64px system-ui, sans-serif; letter-spacing: 6px; text-shadow: 0 4px 20px rgb(0 0 0 / 0.5); }
+    .wipe.on { animation: sirenwipe 0.9s steps(1) forwards; opacity: 1; }
+    @keyframes sirenwipe { 0% { background: #d6403a; } 25% { background: #2f6fb0; } 50% { background: #d6403a; } 75% { background: #2f6fb0; } 100% { background: #d6403a; } }
   </style>
 </head>
 <body>
+  <div class="stars" id="stars"></div>
+  <div class="sun">☀️</div>
+  <div class="cloud" style="top: 9vh; animation-duration: 70s">☁️</div>
+  <div class="cloud" style="top: 24vh; animation-duration: 95s; animation-delay: -40s; font-size: 40px">☁️</div>
+
+  <div class="ticker"><div id="ticker"></div></div>
+
   <div class="skyline" id="skyline"></div>
+  <div class="heli">🚁<span>🧑‍🚒</span></div>
   <div class="road"></div>
-  <div class="car police"></div>
-  <div class="car" style="background:#4f86c6;animation-delay:-3s"></div>
-  <div class="car" style="background:#e0a43a;animation-delay:-6s"></div>
+  <div class="wave"></div>
+  <div class="veh" style="animation-duration: 8s">🚓</div>
+  <div class="veh" style="animation-duration: 11s; animation-delay: -4s">🚑</div>
+  <div class="veh back" style="animation-duration: 13s; animation-delay: -7s; transform: scaleX(-1)">🚒</div>
 
   <main>
     <div class="card">
       <div class="siren" aria-hidden="true">🚨</div>
-      <h1>Survival City</h1>
+      <h1 id="title" aria-label="Survival City"></h1>
       <p class="sub">Disaster Response Center</p>
+
+      <div class="crew">
+        <div><b>🚓</b><small>Police<br>clears the street</small></div>
+        <div><b>🚑</b><small>Ambulance<br>saves the hurt</small></div>
+        <div><b>🚒</b><small>Fire Truck<br>goes inside</small></div>
+      </div>
+
       <ul class="how">
-        <li><b>1</b><span>Fires, floods and earthquakes hit the city. Look for the flashing buildings.</span></li>
-        <li><b class="d">D1–D6</b><span>Every district has a sign, so you always know where to send help.</span></li>
-        <li><b>2</b><span>Press a building to send police, an ambulance and firefighters. The neediest place goes first.</span></li>
-        <li><b>3</b><span>Save everyone before night. If help comes too late, you lose a heart. No hearts left: game over.</span></li>
+        <li><b>1</b><span>Fires, floods and earthquakes hit. Press the flashing building to send help.</span></li>
+        <li><b class="d">D1–D6</b><span>Every district has a sign. The neediest one is helped first.</span></li>
+        <li><b>3</b><span>Save everyone before night. Too late? You lose a <span class="hearts">❤️</span>. No hearts left: game over!</span></li>
       </ul>
-      <a class="go" href="index.html?play">▶ Start the day</a>
-      <p class="best" id="best">Can you keep the city safe all day?</p>
+
+      <button class="go" id="go" type="button">▶ Start the day</button>
+      <p class="best" id="best">Psst! Press the fire 🔥, the shaking building and the vehicles 🚓 (sound on 🔊)</p>
     </div>
   </main>
 
+  <button class="mute" id="mute" type="button" aria-label="Sound on or off">🔊</button>
+  <div class="wipe" id="wipe">🚨 GO! 🚨</div>
+
   <script>
-    // A skyline of random buildings behind the card.
-    const sky = document.getElementById("skyline");
     let seed = 11;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const colours = ["#7a6652", "#6d5a49", "#85705a", "#5f4f40"];
+    const $ = (id) => document.getElementById(id);
+
+    // Title: every letter hops one after the other.
+    [..."Survival City"].forEach((letter, i) => {
+      const span = document.createElement("span");
+      span.textContent = letter === " " ? "" : letter;
+      if (letter === " ") span.className = "gap";
+      span.style.setProperty("--i", i);
+      $("title").append(span);
+    });
+
+    // Stars for the night.
+    for (let i = 0; i < 70; i++) {
+      const star = document.createElement("i");
+      Object.assign(star.style, { left: rand() * 100 + "%", top: rand() * 100 + "%", animationDelay: rand() * 2 + "s" });
+      $("stars").append(star);
+    }
+
+    // Alert ticker
+    const alerts = ["Fire in D3", "Flood in D4", "Earthquake in D1", "Fire in D6", "Flood in D3", "Earthquake in D5"];
+    $("ticker").textContent = alerts.map((text) => `🚨 ALERT: ${text}`).join("      ") + "      🚨 THE CITY NEEDS YOU!";
+
+    // Skyline: random buildings, one on fire, one shaking in an earthquake.
+    const sky = $("skyline");
+    const colours = ["#7a6652", "#6d5a49", "#85705a", "#5f4f40", "#8a6f66"];
+    const blocks = [];
     for (let x = -10; x < innerWidth; ) {
-      const width = 40 + rand() * 60;
-      const block = document.createElement("i");
-      Object.assign(block.style, { left: x + "px", width: width + "px", height: 60 + rand() * 180 + "px", backgroundColor: colours[Math.floor(rand() * 4)] });
+      const width = 44 + rand() * 60;
+      const block = document.createElement("div");
+      block.className = "b";
+      Object.assign(block.style, { left: x + "px", width: width + "px", height: 70 + rand() * 190 + "px", backgroundColor: colours[Math.floor(rand() * 5)] });
       sky.append(block);
+      blocks.push(block);
       x += width + 4;
     }
+    const fire = blocks[Math.floor(blocks.length * 0.2)];
+    const quake = blocks[Math.floor(blocks.length * 0.78)];
+    quake.classList.add("quake");
+    fire.classList.add("fire");
+    const flames = document.createElement("div");
+    flames.className = "flames";
+    flames.textContent = "🔥🔥";
+    fire.append(flames);
+    for (let i = 0; i < 3; i++) {
+      const puff = document.createElement("div");
+      puff.className = "puff";
+      puff.textContent = "💨";
+      puff.style.cssText = `left: 40%; top: -40px; animation-delay: ${i * 0.9}s`;
+      fire.append(puff);
+    }
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    tip.textContent = "Press me!";
+    tip.style.cssText = "left: 50%; top: -66px; translate: -50% 0";
+    fire.append(tip);
+
+    // Press the burning building: the fire goes out, then it starts again.
+    let saved = 0;
+    fire.addEventListener("click", () => {
+      if (flames.classList.contains("out")) return;
+      flames.classList.add("out");
+      tip.remove();
+      saved++;
+      sounds.splash();
+      const pop = document.createElement("div");
+      pop.className = "pop";
+      pop.textContent = saved > 1 ? `💦 Saved! x${saved}` : "💦 Saved! +30";
+      const box = fire.getBoundingClientRect();
+      pop.style.cssText = `left: ${box.left + box.width / 2 - 40}px; top: ${box.top - 30}px; position: fixed`;
+      document.body.append(pop);
+      setTimeout(() => pop.remove(), 1300);
+      $("best").textContent = saved > 2 ? "Wow, a real firefighter! Now start the day 🚒" : "Nice! The city is safer already 💪";
+      setTimeout(() => flames.classList.remove("out"), 5000);
+    });
+
+    // Best score
     const best = Number(localStorage.getItem("survival-city-best")) || 0;
-    if (best) document.getElementById("best").textContent = `Best score: ${best} points`;
+    if (best) $("best").textContent = `🏆 Best score: ${best} points. Can you beat it?`;
+
+    // ---- Sounds: made in the browser with Web Audio, so there are no files to load ----
+    let audio = null;
+    let muted = localStorage.getItem("survival-city-muted") === "1";
+    const ctx = () => {
+      audio ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      return audio;
+    };
+    // One tone that can glide from one pitch to another.
+    function tone(from, to, seconds, { type = "sine", volume = 0.15, delay = 0 } = {}) {
+      if (muted) return;
+      const c = ctx();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      const at = c.currentTime + delay;
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, at);
+      osc.frequency.linearRampToValueAtTime(to, at + seconds);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(volume, at + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+      osc.connect(gain).connect(c.destination);
+      osc.start(at);
+      osc.stop(at + seconds + 0.05);
+    }
+    // A burst of noise: a splash (high) or a rumble (low).
+    function noise(seconds, frequency, volume = 0.3) {
+      if (muted) return;
+      const c = ctx();
+      const buffer = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const source = c.createBufferSource();
+      const filter = c.createBiquadFilter();
+      const gain = c.createGain();
+      source.buffer = buffer;
+      filter.type = "bandpass";
+      filter.frequency.value = frequency;
+      gain.gain.value = volume;
+      source.connect(filter).connect(gain).connect(c.destination);
+      source.start();
+    }
+    const sounds = {
+      siren: () => [0, 0.45].forEach((delay) => (tone(650, 950, 0.45, { type: "sawtooth", volume: 0.1, delay }), tone(950, 650, 0.45, { type: "sawtooth", volume: 0.1, delay: delay + 0.45 }))),
+      splash: () => (noise(0.7, 2500, 0.5), tone(900, 300, 0.25, { volume: 0.1 })),
+      rumble: () => (noise(1.2, 90, 0.9), tone(60, 35, 1, { type: "triangle", volume: 0.3 })),
+      police: () => [0, 0.2, 0.4, 0.6].forEach((delay, i) => tone(i % 2 ? 700 : 950, i % 2 ? 700 : 950, 0.18, { type: "square", volume: 0.07, delay })),
+      ambulance: () => [0, 0.45].forEach((delay, i) => tone(i ? 640 : 850, i ? 640 : 850, 0.4, { type: "triangle", volume: 0.14, delay })),
+      horn: () => (tone(180, 180, 0.7, { type: "sawtooth", volume: 0.12 }), tone(228, 228, 0.7, { type: "sawtooth", volume: 0.1 })),
+      tick: () => tone(1200, 1500, 0.06, { type: "square", volume: 0.04 }),
+    };
+    const muteButton = $("mute");
+    const showMute = () => (muteButton.textContent = muted ? "🔇" : "🔊");
+    showMute();
+    muteButton.addEventListener("click", () => {
+      muted = !muted;
+      localStorage.setItem("survival-city-muted", muted ? "1" : "0");
+      showMute();
+      sounds.tick();
+    });
+
+    // Press a vehicle to hear it; press the shaking building to hear the earthquake.
+    const hear = ["police", "ambulance", "horn"];
+    document.querySelectorAll(".crew div").forEach((card, i) => card.addEventListener("click", sounds[hear[i]]));
+    document.querySelectorAll(".veh").forEach((car, i) => car.addEventListener("click", sounds[hear[i]]));
+    quake.addEventListener("click", sounds.rumble);
+    $("go").addEventListener("mouseenter", sounds.tick);
+    $("title").addEventListener("mouseover", (event) => event.target.tagName === "SPAN" && sounds.tick());
+
+    // Start: a flashing siren screen, then the game page.
+    function start() {
+      sounds.siren();
+      $("wipe").classList.add("on");
+      setTimeout(() => (location.href = "index.html?play"), 1100);
+    }
+    $("go").addEventListener("click", start);
+    addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") start();
+    });
   </script>
 </body>
 </html>

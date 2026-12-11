@@ -20,7 +20,7 @@ body {
 #view:active { cursor: grabbing; }
 #view canvas { display: block; }
 
-.stats { position: absolute; z-index: 1; top: 9px; left: 9px; right: 46px; display: flex; flex-wrap: wrap; gap: 6px; }
+.stats { position: absolute; z-index: 1; top: 9px; left: 9px; right: 82px; display: flex; flex-wrap: wrap; gap: 6px; }
 
 .pill, .menu {
   border: 1px solid rgb(0 0 0 / 0.06);
@@ -325,3 +325,5 @@ body {
   pointer-events: none;
   user-select: none;
 }
+
+.menu.sound { right: 44px; font-size: 15px; }
