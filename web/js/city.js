@@ -169,9 +169,13 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     const element = document.createElement("div");
     element.className = "tag";
     element.dataset.district = id;
-    const caption = document.createElement("span");
-    const meter = document.createElement("i");
-    element.append(caption, meter);
+    const badge = document.createElement("em"); // the disaster icon
+    const caption = document.createElement("span"); // two lines: which district and what is wrong
+    const title = document.createElement("b");
+    const note = document.createElement("small");
+    caption.append(title, note);
+    const meter = document.createElement("i"); // time running out
+    element.append(badge, caption, meter);
     const label = new CSS2DObject(element);
     label.position.set(center.x, 15, center.z);
     label.visible = false;
@@ -195,7 +199,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     const reachable = buildings
       .filter((one) => (FRONTS[id].face === "z" ? one.row === block.rows - 1 : one.col === block.cols - 1))
       .sort((a, b) => b.body - a.body);
-    districts[id] = { buildings, reachable, center, label, caption, meter, danger: null, incident: null };
+    districts[id] = { buildings, reachable, center, label, caption, badge, title, note, meter, danger: null, incident: null };
   }
 
   const station = createStation(scene);
@@ -238,9 +242,11 @@ export function createCity(container, { canHelp, onBuildingClick }) {
       const { element } = district.label;
       const kind = KINDS[incident.type];
       const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}`;
-      const text = `${id} · ${kind.icon} ${incident.note}`;
+      const titleText = `${id} · ${incident.type}`;
+      if (district.badge.textContent !== kind.icon) district.badge.textContent = kind.icon;
+      if (district.title.textContent !== titleText) district.title.textContent = titleText;
+      if (district.note.textContent !== incident.note) district.note.textContent = incident.note;
       if (element.className !== name) element.className = name;
-      if (district.caption.textContent !== text) district.caption.textContent = text;
       district.meter.style.setProperty("--danger", incident.danger.toFixed(2));
     }
   }

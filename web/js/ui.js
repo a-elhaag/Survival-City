@@ -30,7 +30,7 @@ function render() {
   sound.engine(out ? 0.3 + 0.7 * Math.min(1, out / 9) : 0);
   set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
   $("undo").disabled = !canUndo();
-  set("combo", `Combo x${state.combo}`);
+  set("combo", `🔥 Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
   drawPlaybook();
   const order = rescueOrder();
@@ -68,21 +68,79 @@ function drawPlaybook() {
   }
 }
 
+// ---- The end screen: stats count up, stars pop in one by one, embers or confetti fall ----
+const RANKS = ["Rookie Commander", "Field Officer", "Chief Commander", "Legendary Hero"];
+const LOSE_LINES = [
+  "The sirens fell silent. The city needed you.",
+  "Too many calls went unanswered. Even heroes have bad days.",
+  "The city is in ruins... but every great commander rises again.",
+];
+const WIN_LINES = [
+  "Every light is still on. Thank you, commander.",
+  "A whole day, and the city is still standing!",
+  "You kept the city safe from morning to night.",
+];
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+
+function countUp(id, to, suffix = "", ms = 1100) {
+  const element = $(id);
+  const start = performance.now();
+  (function step(now) {
+    const t = Math.min(1, (now - start) / ms);
+    element.textContent = Math.round(to * (1 - (1 - t) ** 3)) + suffix; // slows down near the end
+    if (t < 1) requestAnimationFrame(step);
+  })(start);
+}
+
+// Falling embers when the city is lost, confetti when it is saved.
+function fallingBits(lost) {
+  const holder = $("endfx");
+  holder.replaceChildren();
+  holder.className = `fx ${lost ? "embers" : "confetti"}`;
+  const colors = ["#ffd400", "#ff5a5f", "#3da5ff", "#59d98e", "#ff9f1c", "#c77dff"];
+  for (let i = 0; i < 46; i++) {
+    const bit = document.createElement("span");
+    bit.style.left = `${Math.random() * 100}%`;
+    bit.style.animationDuration = `${(lost ? 4 : 3) + Math.random() * 4}s`;
+    bit.style.animationDelay = `${-Math.random() * 6}s`;
+    bit.style.setProperty("--size", `${lost ? 3 + Math.random() * 5 : 6 + Math.random() * 7}px`);
+    if (!lost) bit.style.background = colors[i % colors.length];
+    holder.append(bit);
+  }
+}
+
 function showEnd() {
   const count = stars();
   const lost = !state.hearts;
+  const newBest = state.score > best() && state.score > 0;
   $("screen").classList.toggle("over", lost);
-  set("title", lost ? "GAME OVER" : "You kept the city safe all day!");
+  $("screen").classList.toggle("win", !lost);
   sound.music(false);
   sound.play(lost ? "gameover" : "win");
   sound.say(lost ? "Game over. The city needed you." : "Day complete. Well done, commander.");
-  set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
-  set("text", `${lost ? "Too many places were left without help. " : ""}${state.score} points · ${state.saved} people saved`);
+  set("end-emoji", lost ? "🏚️" : count === 3 ? "👑" : "🏙️");
+  set("title", lost ? "GAME OVER" : "DAY COMPLETE!");
+  set("rank", `Rank: ${RANKS[count]}`);
+  set("end-sub", pickOne(lost ? LOSE_LINES : WIN_LINES));
+  countUp("end-score", state.score);
+  countUp("end-saved", state.saved);
+  countUp("end-time", Math.round(dayProgress() * 120), "s");
+  // Stars pop in one at a time, each with a little tick.
+  const starBox = $("stars");
+  starBox.replaceChildren(...[0, 1, 2].map((i) => {
+    const star = Object.assign(document.createElement("span"), { textContent: i < count ? "★" : "☆" });
+    star.className = i < count ? "star on" : "star";
+    star.style.animationDelay = `${0.5 + i * 0.35}s`;
+    if (i < count) setTimeout(() => sound.play("ding"), (0.5 + i * 0.35) * 1000);
+    return star;
+  }));
+  starBox.hidden = false;
+  $("newbest").hidden = !newBest;
   set("start", "▶ Play again");
   $("exit").hidden = false;
   $("ask").hidden = false;
+  fallingBits(lost);
   if (state.score > best()) localStorage.setItem(BEST, state.score);
-  $("stars").hidden = false;
   $("screen").hidden = false;
 }
 
@@ -133,7 +191,8 @@ $("menu").addEventListener("click", () => {
 });
 
 // Observer: the screen is one more listener. It shows an alert card and keeps the event log fresh.
-const ALERT_TITLES = { disaster: "🚨 Disaster alert", lost: "💔 Too late", rescue: "✅ Rescue done", dispatch: "🚒 Team dispatched", undo: "⏪ Order undone" };
+const ALERTS = { disaster: ["🚨", "Disaster alert"], lost: ["💔", "Too late"], rescue: ["✅", "Rescue done"], dispatch: ["🚒", "Team dispatched"], undo: ["⏪", "Order undone"] };
+const DISASTER_ICONS = { Fire: "🔥", Flood: "🌊", Earthquake: "🏚️" };
 // Each kind of event has its own sound.
 const EVENT_SOUNDS = { dispatch: "dispatch", undo: "rewind", rescue: "cheer", lost: "sad", unit: "ding", plan: "tick" };
 subscribe((event) => {
@@ -144,10 +203,14 @@ subscribe((event) => {
       sound.say(`${event.type} in district ${event.district.replace("D", "")}. ${event.people ?? "Several"} people trapped.`);
     }
     drawLog();
-    if (!ALERT_TITLES[event.kind]) return;
+    const alert = ALERTS[event.kind];
+    if (!alert) return;
     const card = document.createElement("div");
     card.className = `alert ${event.kind}`;
-    card.append(Object.assign(document.createElement("b"), { textContent: ALERT_TITLES[event.kind] }), event.text);
+    const icon = Object.assign(document.createElement("div"), { className: "a-icon", textContent: event.kind === "disaster" ? DISASTER_ICONS[event.type] ?? alert[0] : alert[0] });
+    const body = document.createElement("div");
+    body.className = "a-body";
+    body.append(Object.assign(document.createElement("b"), { textContent: alert[1] }), Object.assign(document.createElement("span"), { textContent: event.text }));
     if (event.kind === "disaster") {
       const chips = document.createElement("div");
       chips.className = "chips";
@@ -158,8 +221,9 @@ subscribe((event) => {
         chip.style.animationDelay = `${0.4 + i * 0.35}s`;
         chips.append(chip);
       });
-      card.append(chips);
+      body.append(chips);
     }
+    card.append(icon, body, Object.assign(document.createElement("i"), { className: "a-timer" }));
     $("alerts").prepend(card);
     setTimeout(() => card.remove(), 5000);
     while ($("alerts").children.length > 4) $("alerts").lastChild.remove();
