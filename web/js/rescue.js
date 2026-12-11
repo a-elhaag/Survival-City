@@ -1,11 +1,13 @@
 import * as THREE from "three";
-import { matte, lamps, add, box, makeVehicle, makePerson, makeInjured, makeStretcher } from "./models.js";
+import { lamps, add, box, makeVehicle, makePerson, makeInjured, makeStretcher, walk } from "./models.js";
+import { makeWaver } from "./danger.js";
 
 // Rescue teams: who goes where and the script each one follows.
-const DRIVE_SPEED = 11;
-const WALK_SPEED = 3.4;
+const DRIVE_SPEED = 13;
+const WALK_SPEED = 4.2;
 const GAP = 5.4; // space between parked vehicles
 const FIRE_KIT = ["#e5b531", "#6b5a2a", "#c8312a"];
+const MEDIC_KIT = ["#ffffff", "#2f5d8a", "#d6403a"];
 
 // Replaces sharp corners with short curves, so vehicles turn instead of snapping.
 function smooth(path) {
@@ -17,47 +19,48 @@ function smooth(path) {
   });
 }
 
+// A striped fence panel with its two feet, running along its own x axis.
+function makeBarrier() {
+  const group = new THREE.Group();
+  for (let i = 0; i < 5; i++) box(group, i % 2 ? "#ffffff" : "#d6403a", 0.36, 0.4, 0.14, -0.72 + i * 0.36, 0.85, 0);
+  for (const x of [-0.8, 0.8]) box(group, "#4b4f55", 0.12, 1, 0.5, x, 0.5, 0);
+  box(group, "#ffd23f", 2, 0.08, 0.05, 0, 1.35, 0);
+  return group;
+}
+
 export function createRescue(scene) {
   const jobs = new Set();
   const actors = new Set();
+  const dropShape = new THREE.SphereGeometry(0.2, 8, 6);
   let time = 0;
-
-  function makeCone() {
-    const group = new THREE.Group();
-    add(group, new THREE.ConeGeometry(0.4, 1.1, 12), "#f06a1d", 0, 0.55, 0);
-    box(group, "#ffffff", 0.45, 0.14, 0.45, 0, 0.55, 0);
-    return group;
-  }
 
   // Steps run in order: ["move", point, speed], ["wait", seconds] or ["do", fn].
   const act = (job, object, steps) => actors.add({ job, object, steps });
 
-  const dropShape = new THREE.SphereGeometry(0.2, 8, 6);
-
   // A steady jet of drops. from() and aim are world positions.
   function makeJet(root, from, aim) {
-    const drops = Array.from({ length: 34 }, () => add(root, dropShape, "#4ba3f0", 0, 0, 0));
+    const drops = Array.from({ length: 30 }, () => add(root, dropShape, "#4ba3f0", 0, 0, 0));
     const start = new THREE.Vector3();
     return () => {
       start.copy(from());
       drops.forEach((drop, i) => {
         const t = (time * 1.3 + i / drops.length) % 1;
         drop.position.lerpVectors(start, aim, t);
-        drop.position.y += Math.sin(Math.PI * t) * 2.4;
+        drop.position.y += Math.sin(Math.PI * t) * 2.2;
         drop.position.x += Math.sin(i * 7) * t * 0.5;
         drop.position.z += Math.cos(i * 5) * t * 0.5;
       });
     };
   }
 
-  // path: road points ending beside the building. away: from the road towards it.
-  function start(path, away, type, aim, { onRescued, onHome }) {
+  // path ends on the road in front of the building that danger describes.
+  function start(path, danger, { onRescued, onHome }) {
+    const { door, out, along } = danger.spot;
     const target = path[path.length - 1];
-    const along = target.clone().sub(path[path.length - 2]).normalize();
     const road = smooth(path);
     const root = new THREE.Group();
     scene.add(root);
-    const job = { root, focus: target.clone(), watch: [], effects: [] };
+    const job = { root, focus: door.clone(), watch: [], effects: [] };
     jobs.add(job);
 
     const place = (object, position) => {
@@ -65,23 +68,15 @@ export function createRescue(scene) {
       root.add(object);
       return object;
     };
-    const offset = (forward, sideways) =>
-      target.clone().addScaledVector(along, forward).addScaledVector(away, sideways);
-
-    const injured = [-4.5, 0, 4.5].map((forward, i) => {
-      const person = place(makeInjured(), offset(forward, i === 1 ? 3 : 2.4));
-      person.rotation.y = (Math.random() - 0.5) * 1.2 + Math.atan2(-along.z, along.x);
-      job.watch.push(person);
-      return person;
-    });
+    const front = (sideways, forward) => door.clone().addScaledVector(along, sideways).addScaledVector(out, forward);
 
     const vehicles = {};
-    for (const [kind, forward] of [["police", GAP], ["ambulance", 0], ["fire", -GAP]]) {
+    for (const [kind, ahead] of [["police", GAP], ["ambulance", 0], ["fire", -GAP]]) {
       const object = makeVehicle(kind);
       object.visible = false;
       place(object, road[0]);
       object.rotation.y = Math.atan2(road[0].z - road[1].z, road[1].x - road[0].x);
-      vehicles[kind] = { object, stop: offset(forward, 0) };
+      vehicles[kind] = { object, stop: target.clone().addScaledVector(along, ahead) };
     }
 
     const drive = (kind, delay, then) => {
@@ -97,29 +92,76 @@ export function createRescue(scene) {
       ]);
     };
 
-    // Two rescuers carry each person from where they lie back to the vehicle.
-    function stretcher(kind, kit, people, done) {
-      const rig = makeStretcher(...kit);
-      const door = vehicles[kind].stop.clone().addScaledVector(away, 1.6);
-      place(rig, door);
-      job.watch.push(rig);
-      const trips = people.flatMap((person) => [
-        ["move", person.position.clone(), WALK_SPEED],
-        ["wait", 0.4],
-        ["do", () => {
-          person.position.set(0, 1.25, 0);
-          person.rotation.set(0, 0, 0);
-          rig.add(person);
-        }],
+    let remaining = 3; // people still to be brought to the ambulance
+    const ambulanceDoor = () => vehicles.ambulance.stop.clone().addScaledVector(out, -1.4);
+
+    // A firefighter goes in, climbs to the window and carries the person out.
+    function climb(index, delay) {
+      const { person, column, floor } = danger.trapped[index];
+      const firefighter = place(makePerson(...FIRE_KIT), front(index ? 1.6 : -1.6, danger.spot.depth - 1.2));
+      job.watch.push(firefighter);
+      const visitor = place(makeWaver(FIRE_KIT[0], FIRE_KIT[2]), door);
+      visitor.rotation.y = danger.facing;
+      visitor.visible = false;
+      const patient = makeInjured();
+      patient.scale.setScalar(1 / firefighter.scale.x);
+      patient.position.set(0, 1.55, 0);
+
+      // Glimpses of the firefighter at each window on the way up.
+      const stairs = [];
+      for (let level = 0; level <= floor; level++) {
+        stairs.push(
+          ["do", () => {
+            visitor.visible = true;
+            visitor.position.copy(danger.windowAt(level < floor ? level % 2 : column, level, 0.3));
+            if (level === floor) visitor.position.addScaledVector(along, 0.45);
+          }],
+          ["wait", level === floor ? 1.1 : 0.45],
+        );
+      }
+
+      act(job, firefighter, [
+        ["wait", delay],
         ["move", door, WALK_SPEED],
-        ["wait", 0.2],
-        ["do", () => rig.remove(person)],
+        ["do", () => (firefighter.visible = false)],
+        ...stairs,
+        ["do", () => {
+          person.visible = false;
+          visitor.visible = false;
+          firefighter.add(patient);
+          firefighter.visible = true;
+        }],
+        ["move", ambulanceDoor(), WALK_SPEED * 0.8],
+        ["do", () => {
+          root.remove(firefighter);
+          delivered();
+        }],
       ]);
+    }
+
+    // Paramedics take a stretcher inside and come back with someone on it.
+    function paramedics() {
+      const { person } = danger.trapped[2];
+      const rig = place(makeStretcher(...MEDIC_KIT), ambulanceDoor());
+      job.watch.push(rig);
+      const patient = makeInjured();
+      patient.position.set(0, 1.25, 0);
+      const inside = front(0, 1.2);
       act(job, rig, [
-        ...trips,
+        ["move", front(0, danger.spot.depth - 1.6), WALK_SPEED],
+        ["move", inside, WALK_SPEED],
+        ["do", () => (rig.visible = false)],
+        ["wait", 2.6],
+        ["do", () => {
+          person.visible = false;
+          rig.add(patient);
+          rig.visible = true;
+        }],
+        ["move", front(0, danger.spot.depth - 1.6), WALK_SPEED * 0.8],
+        ["move", ambulanceDoor(), WALK_SPEED * 0.8],
         ["do", () => {
           root.remove(rig);
-          done();
+          delivered();
         }],
       ]);
     }
@@ -128,56 +170,51 @@ export function createRescue(scene) {
     function fightFire() {
       const truck = vehicles.fire.object;
       const { turntable, ladder, tip } = truck.userData.ladder;
+      const aim = danger.windowAt(0, danger.floors - 1, 0);
       const yaw = Math.atan2(-(aim.z - truck.position.z), aim.x - truck.position.x) - truck.rotation.y;
       let raised = 0;
 
-      const hoseman = place(makePerson(...FIRE_KIT), offset(-GAP + 2.8, 1.9));
+      const hoseman = place(makePerson(...FIRE_KIT), front(-4.2, danger.spot.depth - 1.8));
       hoseman.rotation.y = Math.atan2(-(aim.z - hoseman.position.z), aim.x - hoseman.position.x);
       for (const arm of hoseman.userData.limbs.arms) arm.rotation.z = 1.35;
       job.watch.push(hoseman);
 
       const nozzle = new THREE.Vector3();
-      const hand = () => hoseman.localToWorld(nozzle.set(0.8, 1.15, 0));
       hoseman.updateMatrixWorld();
-      const hoseLine = new THREE.CatmullRomCurve3([
+      const hand = () => hoseman.localToWorld(nozzle.set(0.8, 1.15, 0));
+      const line = new THREE.CatmullRomCurve3([
         truck.position.clone().setY(1),
         truck.position.clone().lerp(hoseman.position, 0.5).setY(0.1),
         hand().clone(),
       ]);
-      const hose = add(root, new THREE.TubeGeometry(hoseLine, 20, 0.13, 6), "#d8c9a3", 0, 0, 0);
-      const tipPosition = new THREE.Vector3();
-      const jets = [
-        makeJet(root, hand, aim),
-        makeJet(root, () => ladder.localToWorld(tipPosition.copy(tip)), aim),
-      ];
+      add(root, new THREE.TubeGeometry(line, 20, 0.13, 6), "#d8c9a3", 0, 0, 0);
+      const top = new THREE.Vector3();
+      const jets = [makeJet(root, hand, aim), makeJet(root, () => ladder.localToWorld(top.copy(tip)), aim)];
 
       job.effects.push((delta) => {
         raised = Math.min(1, raised + delta / 1.2);
         turntable.rotation.y = yaw * raised;
-        ladder.rotation.z = 0.85 * raised;
+        ladder.rotation.z = 0.8 * raised;
         for (const jet of jets) jet();
       });
-      return () => {
-        root.remove(hoseman, hose);
-        turntable.rotation.y = ladder.rotation.z = 0;
-      };
+      danger.douse();
     }
 
-    let carriers = 2;
-    let cones = [];
-    let officer;
-    let putOut = () => {};
-
-    function leave() {
-      onRescued();
+    function delivered() {
+      if (--remaining > 0) return;
       job.effects = [];
-      putOut();
-      // Anything left in the job besides the vehicles is no longer needed.
+      const { turntable, ladder } = vehicles.fire.object.userData.ladder;
+      turntable.rotation.y = ladder.rotation.z = 0;
+      // Anything left besides the vehicles is no longer needed.
       const parked = Object.values(vehicles).map((vehicle) => vehicle.object);
       root.remove(...root.children.filter((child) => !parked.includes(child)));
+      danger.cheer();
+      onRescued();
+
       let home = 0;
       for (const { object, stop } of Object.values(vehicles)) {
         act(job, object, [
+          ["wait", 0.6],
           ["move", stop, DRIVE_SPEED],
           ...road.slice(0, -1).reverse().map((point) => ["move", point, DRIVE_SPEED]),
           ["do", () => {
@@ -190,46 +227,36 @@ export function createRescue(scene) {
         ]);
       }
     }
-    const finished = () => {
-      if (--carriers === 0) leave();
-    };
 
     function crews() {
-      drive("ambulance", 0, () => {
-        stretcher("ambulance", ["#ffffff", "#2f5d8a", "#d6403a"], [injured[1], injured[2]], finished);
-      });
-      drive("fire", 0.4, () => {
-        if (type === "Fire") putOut = fightFire();
-        stretcher("fire", FIRE_KIT, [injured[0]], finished);
+      drive("ambulance", 0, paramedics);
+      drive("fire", 0.3, () => {
+        if (danger.type === "Fire") fightFire();
+        climb(0, 0);
+        climb(1, 0.7);
       });
     }
 
-    // Police go first and secure the area, then the others follow.
+    // Police go first: they move the crowd back and close the street off.
     drive("police", 0, () => {
-      officer = place(makePerson("#2b4f9e", "#16294f", "#16294f"), offset(GAP, 1.6));
+      const officer = place(makePerson("#2b4f9e", "#16294f", "#16294f"), target.clone().addScaledVector(out, -1.5).addScaledVector(along, GAP));
       job.watch.push(officer);
-      const spots = [offset(-7.5, 1.1), offset(-7.5, 4.6), offset(7.5, 4.6), offset(7.5, 1.1)];
+      const { depth } = danger.spot;
+      const panels = [-1, 1].flatMap((side) =>
+        Array.from({ length: Math.ceil((depth - 0.4) / 2) }, (_, i) => ({ position: front(side * 8.2, 1.2 + i * 2), side })));
       act(job, officer, [
-        ["move", offset(GAP + 2.2, 3.4), WALK_SPEED],
-        ...spots.flatMap((spot) => [
-          ["do", () => (cones = [...cones, place(makeCone(), spot)])],
-          ["wait", 0.2],
+        ["move", front(7.4, depth - 1.5), WALK_SPEED],
+        ["do", () => danger.clearCrowd()],
+        ...panels.flatMap(({ position }) => [
+          ["do", () => {
+            const barrier = place(makeBarrier(), position);
+            barrier.rotation.y = Math.atan2(-out.z, out.x);
+          }],
+          ["wait", 0.18],
         ]),
         ["do", crews],
       ]);
     });
-  }
-
-  // Swing legs and arms while moving, and let them rest when standing.
-  function animate(object, moved) {
-    const walkers = object.userData.walkers ?? (object.userData.limbs ? [object.userData.limbs] : []);
-    object.userData.stride = (object.userData.stride ?? 0) + moved * 2.6;
-    const swing = moved ? Math.sin(object.userData.stride) * 0.6 : 0;
-    for (const { legs, arms } of walkers) {
-      legs.forEach((leg, i) => (leg.rotation.z = i ? swing : -swing));
-      arms.forEach((arm, i) => (arm.rotation.z = i ? -swing : swing));
-    }
-    for (const wheel of object.userData.wheels ?? []) wheel.rotation.z -= moved * 2.3;
   }
 
   function run(actor, delta) {
@@ -264,7 +291,7 @@ export function createRescue(scene) {
         }
       }
     }
-    animate(object, moved);
+    walk(object, moved);
     if (!steps.length) actors.delete(actor);
   }
 
@@ -283,7 +310,7 @@ export function createRescue(scene) {
       jobs.clear();
       actors.clear();
     },
-    // Centre of each running rescue, and everything that should stay in view.
+    // Where each running rescue is, and everything that should stay in view.
     focus: () => [...jobs].map((job) => job.focus),
     watched: () => [...jobs].flatMap((job) => job.watch.filter((item) => item.parent)),
   };
