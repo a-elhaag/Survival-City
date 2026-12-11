@@ -2,8 +2,6 @@
 const DISTRICTS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 const GAME_TIME = 120;
 const PEOPLE = 3;
-const TEAMS = 2;
-const VEHICLES_PER_TEAM = 3;
 const MAX_INCIDENTS = 3;
 const STAR_SCORES = [90, 240, 420];
 let nextId = 0;
@@ -44,7 +42,6 @@ function reset(phase) {
     saved: 0,
     score: 0,
     combo: 0,
-    teams: TEAMS,
     garage: startingUnits(),
     incidents: [],
   });
@@ -58,7 +55,12 @@ export const dayProgress = () => (state.phase === "ready" ? 0.05 : 1 - state.tim
 export const dayName = () =>
   [[0.25, "🌅 Morning"], [0.6, "☀️ Noon"], [0.85, "🌇 Evening"], [Infinity, "🌙 Night"]]
     .find(([until]) => dayProgress() < until)[1];
-export const units = () => state.teams * VEHICLES_PER_TEAM;
+// Free units are the ones sitting in the garage (not out on a mission).
+const KIND = { Police: "police", Ambulance: "ambulance", FireTruck: "fire" };
+const freeOf = (type) => state.garage.find((unit) => unit.type === type && !unit.busy);
+export const units = () => state.garage.filter((unit) => !unit.busy).length;
+// A rescue team needs one free Police, Ambulance and Fire Truck.
+const crewReady = () => Object.keys(KIND).every(freeOf);
 export const stars = () => STAR_SCORES.filter((score) => state.score >= score).length;
 
 const WATERFRONT = ["D3", "D4"]; // the districts facing the Nile
@@ -113,13 +115,15 @@ export function tick(delta) {
 
 export const canHelp = (district) =>
   state.phase === "playing" &&
-  state.teams > 0 &&
+  crewReady() &&
   state.incidents.some((incident) => incident.district === district && !incident.assigned);
 
 export function sendTeam(district) {
   const incident = state.incidents.find((item) => item.district === district);
   incident.assigned = true; // the countdown stops once help is coming
-  state.teams -= 1;
+  // Command: the order remembers which units it sent, so it can be undone later.
+  incident.crew = Object.keys(KIND).map(freeOf);
+  incident.crew.forEach((unit) => (unit.busy = true));
   return incident;
 }
 
@@ -127,13 +131,25 @@ export function sendTeam(district) {
 export function rescued(incident) {
   const quick = incident.left > incident.total / 2;
   state.combo = quick ? Math.min(state.combo + 1, 3) : 1;
-  const points = PEOPLE * 10 * state.combo;
+  const bonus = equipmentBonus(incident);
+  const points = PEOPLE * 10 * state.combo + bonus.reduce((sum, [, extra]) => sum + extra, 0);
+  incident.bonus = bonus;
   state.score += points;
   state.saved += PEOPLE;
   state.incidents = state.incidents.filter((item) => item !== incident);
   return points;
 }
 
-export function teamHome() {
-  state.teams += 1;
+export function teamHome(crew) {
+  crew.forEach((unit) => (unit.busy = false));
+}
+
+// Decorator effects: the right equipment for the disaster earns extra points.
+const NEEDS = { Fire: "Oxygen", Flood: "Oxygen", Earthquake: "Heavy Tools" };
+function equipmentBonus(incident) {
+  const carried = incident.crew.flatMap((unit) => unit.upgrades);
+  const bonus = [];
+  if (carried.includes(NEEDS[incident.type])) bonus.push([NEEDS[incident.type], 10]);
+  if (carried.includes("Medical Kit")) bonus.push(["Medical Kit", 5]);
+  return bonus;
 }
