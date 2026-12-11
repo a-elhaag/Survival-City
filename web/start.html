@@ -152,9 +152,9 @@
     .gate .quiet { margin-top: 22px; font: 13px system-ui, sans-serif; color: #8d9cd0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
     .gate .quiet:hover { color: #fff; }
     .gate .tape { position: absolute; }
-    .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #d00 0 50%, #06f 50% 100%); }
+    .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: #05070f; }
     .wipe.on { animation: wipe 1.2s ease-in forwards; }
-    @keyframes wipe { 0% { opacity: 0 } 30% { opacity: .85 } 100% { opacity: 1 } }
+    @keyframes wipe { 0% { opacity: 0 } 100% { opacity: 1 } }
   </style>
 </head>
 <body>
@@ -434,7 +434,7 @@
     };
     $("enter").onclick = enter;
 
-    // ---- Start: sirens, red and blue wipe, then the game ----
+    // ---- Start: sirens and a fade to dark, then the game ----
     let going = false;
     const go = () => {
       if (going) return;
