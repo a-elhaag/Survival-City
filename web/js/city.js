@@ -169,12 +169,16 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     const element = document.createElement("div");
     element.className = "tag";
     element.dataset.district = id;
+    const ring = document.createElement("div"); // a ring that empties as time runs out, with the seconds inside
+    ring.className = "ring";
+    const secs = document.createElement("b");
+    ring.append(secs);
     const caption = document.createElement("span"); // two lines: which district and what is wrong
     const title = document.createElement("b");
     const note = document.createElement("small");
     caption.append(title, note);
-    const meter = document.createElement("i"); // time running out
-    element.append(caption, meter);
+    const meter = ring;
+    element.append(ring, caption);
     const label = new CSS2DObject(element);
     label.position.set(center.x, 15, center.z);
     label.visible = false;
@@ -198,7 +202,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     const reachable = buildings
       .filter((one) => (FRONTS[id].face === "z" ? one.row === block.rows - 1 : one.col === block.cols - 1))
       .sort((a, b) => b.body - a.body);
-    districts[id] = { buildings, reachable, center, label, caption, title, note, meter, danger: null, incident: null };
+    districts[id] = { buildings, reachable, center, label, caption, secs, title, note, meter, danger: null, incident: null };
   }
 
   const station = createStation(scene);
@@ -246,6 +250,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
       if (district.note.textContent !== incident.note) district.note.textContent = incident.note;
       if (element.className !== name) element.className = name;
       district.meter.style.setProperty("--danger", incident.danger.toFixed(2));
+      const seconds = String(incident.seconds ?? "");
+      if (district.secs.textContent !== seconds) district.secs.textContent = seconds;
     }
   }
 
