@@ -91,15 +91,35 @@
     .mute { position: fixed; top: 40px; right: 16px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
       background: rgba(255,255,255,.14); color: #fff; font-size: 18px; backdrop-filter: blur(6px); }
     /* Tap-to-enter gate (browsers need one click before they allow sound) */
-    .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center;
-      background: radial-gradient(circle, #1b2748, #05070f); transition: opacity .6s; }
-    .gate.hide { opacity: 0; pointer-events: none; }
-    .gate .big { font-size: 64px; animation: pulse 1.4s ease-in-out infinite; filter: drop-shadow(0 0 20px #f33); }
-    @keyframes pulse { 50% { transform: scale(1.18) } }
-    .gate h2 { margin: 12px 0 6px; font-size: 40px; letter-spacing: .12em; }
-    .gate p { margin: 0 0 26px; letter-spacing: .3em; font: 12px system-ui; color: #9fb0e8; text-transform: uppercase; }
-    .gate button { font: 700 17px system-ui; color: #fff; background: #e63946; border: 0; border-radius: 999px; padding: 14px 36px; cursor: pointer; }
-    .gate a { display: block; margin-top: 16px; font: 13px system-ui; color: #9fb0e8; cursor: pointer; text-decoration: underline; }
+    .gate { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+      background: radial-gradient(ellipse at 50% 40%, #1d2a55 0%, #0a1024 55%, #04060d 100%); transition: opacity .7s, transform .7s; }
+    .gate.hide { opacity: 0; transform: scale(1.15); pointer-events: none; }
+    .gate::before, .gate::after { content: ""; position: absolute; width: 150vmax; height: 150vmax; top: 50%; margin-top: -75vmax; mix-blend-mode: screen; opacity: .45; pointer-events: none; }
+    .gate::before { left: -80vmax; background: conic-gradient(rgba(255,30,50,.8), transparent 14%, transparent); animation: spin 3s linear infinite; }
+    .gate::after { right: -80vmax; background: conic-gradient(from 180deg, rgba(40,110,255,.8), transparent 14%, transparent); animation: spin 3s linear infinite reverse; }
+    .gate .box { position: relative; z-index: 1; width: min(92vw, 760px); display: flex; flex-direction: column; align-items: center; }
+    /* A siren light drawn with CSS: a red dome on a dark base, with a glowing halo */
+    .dome { position: relative; width: 110px; height: 96px; margin-bottom: 34px; }
+    .dome .halo { position: absolute; left: 50%; top: 40%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,50,50,.75), rgba(255,50,50,0) 65%); animation: halo 1.2s ease-in-out infinite; }
+    .dome .glass { position: absolute; left: 12px; right: 12px; top: 0; height: 66px; border-radius: 55px 55px 8px 8px;
+      background: radial-gradient(circle at 35% 30%, #ffd0d0, #ff3b3b 40%, #a00010 100%); box-shadow: 0 0 40px #ff2b2b, inset 0 -8px 14px rgba(0,0,0,.35); animation: glow 1.2s ease-in-out infinite; }
+    .dome .base { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; border-radius: 8px; background: linear-gradient(#59627a, #1f2433); box-shadow: 0 8px 22px rgba(0,0,0,.6); }
+    @keyframes halo { 50% { opacity: .35; transform: scale(.85) } }
+    @keyframes glow { 50% { filter: brightness(.6) } }
+    .gate .kicker { font: 700 12px system-ui, sans-serif; letter-spacing: .5em; text-indent: .5em; color: #ff7b7b; text-transform: uppercase; margin-bottom: 14px; }
+    .gate .name { font-family: "Arial Black", Impact, system-ui, sans-serif; font-weight: 900; text-transform: uppercase; line-height: .95; letter-spacing: .03em;
+      font-size: clamp(44px, 10vw, 112px); text-shadow: 0 0 30px rgba(255,255,255,.4), 3px 0 0 rgba(255,40,60,.75), -3px 0 0 rgba(40,140,255,.75), 0 12px 50px #000; }
+    .gate .name em { display: block; font-style: normal; color: #ff3b3b; text-shadow: 0 0 34px rgba(255,59,59,.9), 0 0 80px rgba(255,59,59,.5), 0 12px 50px #000; }
+    .gate .sub { margin: 24px 0 38px; font: 600 clamp(12px, 1.5vw, 15px) system-ui, sans-serif; letter-spacing: .38em; text-indent: .38em; color: #a9b9ef; text-transform: uppercase; }
+    .gate .enter { font: 800 20px system-ui, sans-serif; letter-spacing: .12em; color: #fff; cursor: pointer; border: 0; border-radius: 999px; padding: 20px 54px;
+      background: linear-gradient(#ff4d4d, #c4101f); box-shadow: 0 6px 0 #7d0610, 0 16px 44px rgba(255,40,40,.55), inset 0 2px 0 rgba(255,255,255,.35);
+      animation: throb 1.4s infinite; transition: transform .12s; }
+    .gate .enter:hover { transform: translateY(-3px) scale(1.05); }
+    .gate .enter:active { transform: translateY(4px); box-shadow: 0 2px 0 #7d0610, 0 8px 24px rgba(255,40,40,.5); }
+    .gate .quiet { margin-top: 22px; font: 13px system-ui, sans-serif; color: #8d9cd0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+    .gate .quiet:hover { color: #fff; }
+    .gate .tape { position: absolute; }
     .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #d00 0 50%, #06f 50% 100%); }
     .wipe.on { animation: wipe 1.2s ease-in forwards; }
     @keyframes wipe { 0% { opacity: 0 } 30% { opacity: .85 } 100% { opacity: 1 } }
@@ -129,12 +149,15 @@
   <button class="mute" id="mute" type="button" aria-label="Sound on or off">🔊</button>
 
   <div class="gate" id="gate">
-    <div>
-      <div class="big">🚨</div>
-      <h2>SURVIVAL CITY</h2>
-      <p>The city needs a commander</p>
-      <button id="enter" type="button">🔊 Tap to enter</button>
-      <a id="quiet">or enter without sound</a>
+    <div class="tape top"></div>
+    <div class="tape bottom"></div>
+    <div class="box">
+      <div class="dome"><div class="halo"></div><div class="glass"></div><div class="base"></div></div>
+      <div class="kicker">Disaster Response Center</div>
+      <div class="name">Survival<em>City</em></div>
+      <div class="sub">The city needs a commander</div>
+      <button class="enter" id="enter" type="button">🔊 PRESS TO ENTER</button>
+      <a class="quiet" id="quiet">or enter without sound</a>
     </div>
   </div>
   <div class="flash" id="flash"></div>
