@@ -254,10 +254,10 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
   const rescuers = createRescue(scene);
 
-  function rescue(id, { onRescued, onHome }) {
+  function rescue(id, upgrades, { onRescued, onHome }) {
     const { danger } = districts[id];
     danger.sent = true;
-    rescuers.start(danger.path, danger, { onRescued, onHome });
+    rescuers.start(danger.path, danger, { onRescued, onHome }, upgrades);
   }
 
   function reset() {

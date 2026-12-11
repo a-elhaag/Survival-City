@@ -40,6 +40,34 @@ function makeCone() {
   return group;
 }
 
+// Round badges floating over a vehicle, one for each upgrade it carries.
+const BADGES = { Oxygen: ["O₂", "#2f6fb0"], "Heavy Tools": ["🔧", "#e0802c"], "Medical Kit": ["+", "#3f9a5f"] };
+function makeBadges(names) {
+  const group = new THREE.Group();
+  group.position.y = 2.9;
+  names.forEach((name, i) => {
+    const [label, colour] = BADGES[name];
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const pen = canvas.getContext("2d");
+    pen.fillStyle = "#ffffff";
+    pen.beginPath(); pen.arc(32, 32, 30, 0, Math.PI * 2); pen.fill();
+    pen.fillStyle = colour;
+    pen.beginPath(); pen.arc(32, 32, 25, 0, Math.PI * 2); pen.fill();
+    pen.fillStyle = "#ffffff";
+    pen.font = "bold 28px system-ui";
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillText(label, 32, 34);
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
+    badge.position.x = (i - (names.length - 1) / 2) * 1.2;
+    badge.scale.setScalar(0.001);
+    badge.renderOrder = 5;
+    group.add(badge);
+  });
+  return group;
+}
+
 export function createRescue(scene) {
   const jobs = new Set();
   const actors = new Set();
@@ -66,7 +94,7 @@ export function createRescue(scene) {
   }
 
   // path ends on the road in front of the building that danger describes.
-  function start(path, danger, { onRescued, onHome }) {
+  function start(path, danger, { onRescued, onHome }, upgrades = {}) {
     const { door, out, along } = danger.spot;
     const target = path[path.length - 1];
     const root = new THREE.Group();
@@ -91,8 +119,22 @@ export function createRescue(scene) {
       object.visible = false;
       place(object, road[0]);
       object.rotation.y = Math.atan2(road[0].z - road[1].z, road[1].x - road[0].x);
+      object.userData.badges = makeBadges(upgrades[kind] || []);
+      object.add(object.userData.badges);
       vehicles[kind] = { object, road, stop: target.clone().addScaledVector(along, ahead) };
     }
+
+    // Equipment badges pop onto each vehicle one by one once it rolls out.
+    job.effects.push(() => {
+      for (const { object } of Object.values(vehicles)) {
+        const badges = object.userData.badges;
+        if (!badges || object.userData.shown === undefined) continue;
+        badges.children.forEach((badge, i) => {
+          const t = Math.min(1, Math.max(0, (time - object.userData.shown - 0.4 - i * 0.35) / 0.35));
+          badge.scale.setScalar(Math.max(0.001, t < 1 ? t * 1.3 : 1) * 1.1);
+        });
+      }
+    });
 
     const drive = (kind, delay, then) => {
       const { object, road, stop } = vehicles[kind];
@@ -100,6 +142,7 @@ export function createRescue(scene) {
         ["wait", delay],
         ["do", () => {
           object.visible = true;
+          object.userData.shown = time;
           job.watch.push(object);
         }],
         ...[...road.slice(1, -1), stop].map((point) => ["move", point, DRIVE_SPEED]),

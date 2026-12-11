@@ -53,7 +53,7 @@ function drawGarage() {
   $("fleet").replaceChildren(...state.garage.map((unit) => {
     const row = document.createElement("li");
     const title = document.createElement("b");
-    title.textContent = describe(unit);
+    title.textContent = describe(unit) + (unit.busy ? " · on mission" : "");
     const chips = document.createElement("div");
     chips.className = "chips";
     for (const name of UPGRADES) {
@@ -75,14 +75,20 @@ $("menu").addEventListener("click", () => {
 function onBuildingClick(district) {
   const incident = sendTeam(district);
   render();
-  city.rescue(district, {
+  drawGarage();
+  const upgrades = {};
+  incident.crew.forEach((unit) => (upgrades[unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase()] = unit.upgrades));
+  city.rescue(district, upgrades, {
     onRescued() {
-      city.popup(district, `+${rescued(incident)}`);
+      const points = rescued(incident);
+      const extra = incident.bonus.map(([name]) => name).join(" + ");
+      city.popup(district, `+${points}${extra ? " · " + extra : ""}`);
       render();
     },
     onHome() {
-      teamHome();
+      teamHome(incident.crew);
       render();
+      drawGarage();
     },
   });
   render();
@@ -91,6 +97,7 @@ function onBuildingClick(district) {
 $("start").addEventListener("click", () => {
   city.reset();
   startGame();
+  drawGarage();
   $("screen").hidden = true;
   render();
 });
