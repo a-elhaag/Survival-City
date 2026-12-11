@@ -28,6 +28,7 @@
       <div class="pill combo" id="combo" hidden></div>
     </div>
     <button class="menu sound" type="button" id="sound" aria-label="Sound on or off">🔊</button>
+    <button class="menu pausebtn" type="button" id="pause" aria-label="Pause" title="Pause (P)">⏸</button>
     <button class="menu gear" type="button" id="gear" aria-label="Settings" title="Settings">⚙️</button>
     <button class="menu" type="button" id="menu" aria-label="Garage">⋯</button>
     <aside class="settings shut" id="settings">
@@ -57,6 +58,16 @@
     <button class="undo" id="undo" type="button" disabled>⏪ Undo</button>
     <div class="rewind" id="rewind">⏪ Rewind</div>
     <div class="hint">Drag to rotate</div>
+    <div class="screen" id="paused" hidden>
+      <div class="card">
+        <h1>⏸ Paused</h1>
+        <p>The city is waiting for you. Nothing moves until you come back.</p>
+        <div class="choices">
+          <button id="resume" type="button">▶ Resume</button>
+          <button id="pause-exit" class="quit" type="button">Exit</button>
+        </div>
+      </div>
+    </div>
     <div class="screen" id="screen" hidden>
       <div class="card">
         <h1 id="title">Survival City</h1>
