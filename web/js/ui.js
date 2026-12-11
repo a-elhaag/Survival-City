@@ -1,5 +1,6 @@
-import { state, UNIT_TYPES, UPGRADES, buildUnit, upgradeUnit, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome, canUndo, undoLast, PLANS, setPlan, rescueOrder, attach } from "./api.js";
+import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
+import { request, subscribe } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
 const city = createCity($("view"), { canHelp, onBuildingClick });
@@ -43,7 +44,7 @@ function drawPlaybook() {
       card.className = "card-plan";
       card.dataset.plan = key;
       card.innerHTML = `<b>${plan.name}</b><span>${plan.note}</span>`;
-      card.onclick = () => { setPlan(key); render(); };
+      card.onclick = async () => { await request("POST", "/api/plan", { plan: key }); render(); };
       cards.append(card);
     }
   }
@@ -67,30 +68,43 @@ function showEnd() {
 }
 
 // Garage panel: build units (Factory) and add equipment (Decorator).
+// Garage: pick a unit type and its equipment, then press Create Unit (POST /api/units).
+const choice = { type: "Ambulance", upgrades: [] };
 function drawGarage() {
   const panel = $("garage");
   if (panel.hidden) return;
-  $("build").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
-    const button = document.createElement("button");
-    button.textContent = "+ " + name;
-    button.onclick = () => { buildUnit(type); drawGarage(); };
-    return button;
-  }));
+  const make = (text, className, onclick) => Object.assign(document.createElement("button"), { textContent: text, className, onclick });
+  const row = (title, items) => {
+    const box = document.createElement("div");
+    const label = Object.assign(document.createElement("small"), { textContent: title });
+    const line = document.createElement("div");
+    line.className = "chips";
+    line.append(...items);
+    box.append(label, line);
+    return box;
+  };
+  $("build").replaceChildren(
+    row("Unit type", Object.entries(UNIT_TYPES).map(([type, name]) =>
+      make(name, choice.type === type ? "on" : "", () => { choice.type = type; drawGarage(); }))),
+    row("Equipment", UPGRADES.map((name) =>
+      make(name, choice.upgrades.includes(name) ? "on" : "", () => {
+        choice.upgrades = choice.upgrades.includes(name) ? choice.upgrades.filter((one) => one !== name) : [...choice.upgrades, name];
+        drawGarage();
+      }))),
+    make("Create Unit", "create", async () => {
+      try {
+        await request("POST", "/api/units", choice);
+      } catch (error) {
+        console.warn(error.message);
+      }
+      drawGarage();
+      render();
+    }),
+  );
   $("fleet").replaceChildren(...state.garage.map((unit) => {
-    const row = document.createElement("li");
-    const title = document.createElement("b");
-    title.textContent = describe(unit) + (unit.busy ? " · on mission" : "");
-    const chips = document.createElement("div");
-    chips.className = "chips";
-    for (const name of UPGRADES) {
-      const chip = document.createElement("button");
-      chip.textContent = name;
-      chip.className = unit.upgrades.includes(name) ? "on" : "";
-      chip.onclick = () => { upgradeUnit(unit.id, name); drawGarage(); };
-      chips.append(chip);
-    }
-    row.append(title, chips);
-    return row;
+    const item = document.createElement("li");
+    item.textContent = describe(unit) + (unit.busy ? " · on mission" : "");
+    return item;
   }));
 }
 $("menu").addEventListener("click", () => {
@@ -101,21 +115,20 @@ $("menu").addEventListener("click", () => {
 
 // Observer: the screen is one more listener. It shows an alert card and keeps the event log fresh.
 const ALERT_TITLES = { disaster: "🚨 Disaster alert", lost: "💔 Too late", rescue: "✅ Rescue done", dispatch: "🚒 Team dispatched", undo: "⏪ Order undone" };
-attach({
-  name: "Screen",
-  update(event) {
+subscribe((event) => {
+  {
     drawLog();
     if (!ALERT_TITLES[event.kind]) return;
     const card = document.createElement("div");
     card.className = `alert ${event.kind}`;
-    card.innerHTML = `<b>${ALERT_TITLES[event.kind]}</b>${event.text}`;
+    card.append(Object.assign(document.createElement("b"), { textContent: ALERT_TITLES[event.kind] }), event.text);
     if (event.kind === "disaster") {
       const chips = document.createElement("div");
       chips.className = "chips";
-      event.notified.forEach((name, i) => {
+      (event.notified ?? []).forEach((name, i) => {
         const chip = document.createElement("span");
         chip.textContent = `${name} notified`;
-        chip.title = event.reactions[i];
+        chip.title = event.reactions?.[i] ?? "";
         chip.style.animationDelay = `${0.4 + i * 0.35}s`;
         chips.append(chip);
       });
@@ -124,21 +137,32 @@ attach({
     $("alerts").prepend(card);
     setTimeout(() => card.remove(), 5000);
     while ($("alerts").children.length > 4) $("alerts").lastChild.remove();
-  },
+  }
 });
 
 function drawLog() {
   if ($("garage").hidden) return;
   $("log").replaceChildren(...state.log.slice(-10).reverse().map((event) =>
-    Object.assign(document.createElement("li"), { className: event.kind, innerHTML: `<small>${event.at}s</small>${event.text}` })));
+    {
+    const line = Object.assign(document.createElement("li"), { className: event.kind });
+    line.append(Object.assign(document.createElement("small"), { textContent: `${event.at}s` }), event.text);
+    return line;
+  }));
 }
 
-function onBuildingClick(district) {
-  const incident = sendTeam(district);
+async function onBuildingClick(district) {
+  let sent;
+  try {
+    sent = await request("POST", "/api/dispatch", { district }); // Command: the order is stored
+  } catch (error) {
+    console.warn(error.message);
+    return;
+  }
+  const incident = state.incidents.find((item) => item.id === sent.incident.id);
   render();
   drawGarage();
   const upgrades = {};
-  incident.crew.forEach((unit) => (upgrades[unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase()] = unit.upgrades));
+  sent.units.forEach((unit) => (upgrades[unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase()] = unit.upgrades));
   city.rescue(district, upgrades, {
     onRescued() {
       const points = rescued(incident);
@@ -155,10 +179,15 @@ function onBuildingClick(district) {
   render();
 }
 
-$("undo").addEventListener("click", () => {
-  const incident = undoLast();
-  if (!incident) return;
-  city.undo(incident.district);
+$("undo").addEventListener("click", async () => {
+  let undone;
+  try {
+    undone = await request("POST", "/api/undo"); // Command: reverse the newest order
+  } catch (error) {
+    console.warn(error.message);
+    return;
+  }
+  city.undo(undone.incident.district);
   const flash = $("rewind");
   flash.classList.remove("play");
   void flash.offsetWidth; // lets the animation start again

@@ -274,3 +274,10 @@ body {
 .log li { padding: 3px 6px; border-radius: 5px; background: #f6f3ee; }
 .log li small { color: #9a948b; margin-right: 4px; }
 .log li.disaster { background: #fbe9e7; }
+
+.garage .build { display: grid; gap: 6px; }
+.garage .build small { display: block; margin-bottom: 3px; color: #77716a; font-size: 10px; }
+.garage .build .chips { flex-wrap: wrap; }
+.garage button.create { background: #2f6fb0; border-color: #2f6fb0; color: #fff; padding: 6px; }
+.garage button.create:hover { background: #285f98; }
+.garage li { font-size: 11px; }
