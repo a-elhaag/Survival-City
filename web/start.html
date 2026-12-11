@@ -92,9 +92,11 @@
     body.no-rain #fx { display: none; }
     /* Top-right buttons: sound and settings */
     .tools { position: fixed; top: 40px; right: 16px; z-index: 30; display: flex; gap: 10px; }
-    .tool { width: 46px; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,.25); cursor: pointer; font-size: 20px; color: #fff;
+    .tool { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); cursor: pointer; font-size: 20px; color: #fff;
       background: rgba(20,28,56,.7); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(0,0,0,.45); transition: transform .15s, background .15s; }
-    .tool:hover { transform: translateY(-2px) scale(1.07); background: rgba(230,57,70,.85); }
+    .tool svg { transition: transform .6s; }
+    .tool:hover { transform: scale(1.08); background: rgba(230,57,70,.9); }
+    .tool:hover svg, .tool.on svg { transform: rotate(90deg); }
     .tool.on { background: rgba(230,57,70,.9); }
     .panel { position: fixed; top: 96px; right: 16px; z-index: 30; width: min(340px, calc(100vw - 32px)); padding: 20px 20px 16px; border-radius: 18px; color: #fff;
       font-family: system-ui, sans-serif; background: rgba(12,18,40,.92); border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(14px);
@@ -139,9 +141,12 @@
       font-size: clamp(44px, 10vw, 112px); text-shadow: 0 0 30px rgba(255,255,255,.4), 3px 0 0 rgba(255,40,60,.75), -3px 0 0 rgba(40,140,255,.75), 0 12px 50px #000; }
     .gate .name em { display: block; font-style: normal; color: #ff3b3b; text-shadow: 0 0 34px rgba(255,59,59,.9), 0 0 80px rgba(255,59,59,.5), 0 12px 50px #000; }
     .gate .sub { margin: 24px 0 38px; font: 600 clamp(12px, 1.5vw, 15px) system-ui, sans-serif; letter-spacing: .38em; text-indent: .38em; color: #a9b9ef; text-transform: uppercase; }
-    .gate .enter { font: 800 20px system-ui, sans-serif; letter-spacing: .12em; color: #fff; cursor: pointer; border: 0; border-radius: 999px; padding: 20px 54px;
+    .gate .enter { display: inline-flex; align-items: center; gap: 14px; font: 900 22px system-ui, sans-serif; letter-spacing: .3em; text-indent: .3em; color: #fff; cursor: pointer; border: 0; border-radius: 999px; padding: 22px 56px 22px 62px; position: relative; overflow: hidden;
       background: linear-gradient(#ff4d4d, #c4101f); box-shadow: 0 6px 0 #7d0610, 0 16px 44px rgba(255,40,40,.55), inset 0 2px 0 rgba(255,255,255,.35);
       animation: throb 1.4s infinite; transition: transform .12s; }
+    .gate .enter::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -100px; transform: skewX(-20deg); background: rgba(255,255,255,.5); animation: shine 2.8s 1s infinite; }
+    .gate .enter svg { transition: transform .2s; }
+    .gate .enter:hover svg { transform: translateX(6px); }
     .gate .enter:hover { transform: translateY(-3px) scale(1.05); }
     .gate .enter:active { transform: translateY(4px); box-shadow: 0 2px 0 #7d0610, 0 8px 24px rgba(255,40,40,.5); }
     .gate .quiet { margin-top: 22px; font: 13px system-ui, sans-serif; color: #8d9cd0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
@@ -174,8 +179,7 @@
   </div>
 
   <div class="tools">
-    <button class="tool" id="mute" type="button" aria-label="Sound on or off" title="Sound on or off">🔊</button>
-    <button class="tool" id="gear" type="button" aria-label="Settings" title="Settings">⚙️</button>
+    <button class="tool" id="gear" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/></svg></button>
   </div>
   <div class="panel shut" id="panel">
     <h3>Settings</h3>
@@ -196,8 +200,7 @@
       <div class="name">Survival<em>City</em></div>
       <div class="sub">The city needs a commander</div>
       <div class="buttons">
-        <button class="enter" id="enter" type="button">🔊 PRESS TO ENTER</button>
-        <a class="quiet" id="quiet">🔇 Enter without sound</a>
+        <button class="enter" id="enter" type="button"><span>ENTER</span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
     </div>
   </div>
@@ -383,7 +386,6 @@
     };
     const applyVolume = () => { if (A.out) A.out.gain.value = A.muted ? 0 : settings.volume; };
     const showMute = () => {
-      $("mute").textContent = A.muted ? "🔇" : "🔊";
       $("set-sound").classList.toggle("on", !A.muted);
     };
     const setMuted = (value) => {
@@ -394,7 +396,6 @@
       if (value && "speechSynthesis" in window) speechSynthesis.cancel();
       showMute();
     };
-    $("mute").onclick = () => setMuted(!A.muted);
 
     // The settings panel
     const showSettings = () => {
@@ -417,11 +418,11 @@
     $("set-reset").onclick = () => { Object.assign(settings, DEFAULTS); saveSettings(); setMuted(false); showSettings(); };
     showSettings();
 
-    const enter = (withSound) => {
+    const enter = () => {
       $("gate").classList.add("hide");
       document.body.classList.add("play");
-      if (withSound) { A.muted = false; localStorage.setItem(KEY, "0"); startSound(); showMute(); }
-      else { A.muted = true; showMute(); }
+      startSound();   // sound is on unless you turned it off in Settings
+      showMute();
       if (hear()) {
         setTimeout(thunder, 300);                                                      // lightning as the title appears
         // one heavy hit for each letter as it slams in
@@ -431,8 +432,7 @@
         setTimeout(() => [0, 0.12, 0.24].forEach((d) => tone("square", 880 + d * 800, 880 + d * 800, 0.08, 0.04, { delay: d })), 1900); // radio beeps
       }
     };
-    $("enter").onclick = () => enter(true);
-    $("quiet").onclick = () => enter(false);
+    $("enter").onclick = enter;
 
     // ---- Start: sirens, red and blue wipe, then the game ----
     let going = false;
