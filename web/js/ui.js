@@ -1,4 +1,4 @@
-import { state, startGame, units, stars, tick, canHelp, sendTeam, rescued, teamHome } from "./api.js";
+import { state, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome } from "./api.js";
 import { createCity } from "./city.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,13 +10,12 @@ function set(id, text) {
 }
 
 function render() {
-  const minutes = Math.floor(Math.ceil(state.time) / 60);
-  const seconds = String(Math.ceil(state.time) % 60).padStart(2, "0");
   set("saved", state.saved);
   set("incidents", state.incidents.length);
   set("units", units());
   set("score", state.score);
-  set("time", `${minutes}:${seconds}`);
+  set("time", dayName());
+  city.setDay(dayProgress());
   set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
   set("combo", `Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
@@ -33,7 +32,7 @@ function render() {
 
 function showEnd() {
   const count = stars();
-  set("title", state.hearts ? "Time's up!" : "The city needed you");
+  set("title", state.hearts ? "You kept the city safe all day!" : "The city needed you");
   set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
   set("text", `${state.score} points · ${state.saved} people saved`);
   set("start", "Play again");

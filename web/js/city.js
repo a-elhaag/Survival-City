@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { createRescue } from "./rescue.js";
-import { makeBlock, decorate, addStreets } from "./scenery.js";
+import { makeBlock, decorate, addStreets, lightUp } from "./scenery.js";
+import { createDay } from "./day.js";
 import { createDanger } from "./danger.js";
 import { createStreetLife } from "./traffic.js";
 import { createStation, BAYS, INSIDE } from "./station.js";
@@ -87,7 +88,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   controls.maxDistance = 140;
   controls.update();
 
-  scene.add(new THREE.AmbientLight("#e8eefc", 1.8));
+  const ambient = new THREE.AmbientLight("#e8eefc", 1.8);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight("#fff2dc", 2.1);
   sun.position.set(30, 45, -22);
   sun.castShadow = true;
@@ -95,6 +97,10 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, far: 160 });
   sun.shadow.normalBias = 0.05;
   scene.add(sun);
+
+  const setDaylight = createDay(scene, sun, ambient);
+  let dayGoal = 0.05; // morning
+  let day = dayGoal;
 
   const matte = (color) => new THREE.MeshLambertMaterial({ color });
 
@@ -368,6 +374,11 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
     for (const danger of dangers()) danger.update(delta, time);
 
+    day += (dayGoal - day) * Math.min(1, delta * 3);
+    const night = setDaylight(day);
+    lightUp(night);
+    container.parentElement.classList.toggle("night", night > 0.5);
+
     rescuers.update(delta);
     const active = rescuers.watched();
     const wheeled = active.filter((item) => item.userData.wheels).map((item) => item.position);
@@ -386,5 +397,5 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     labels.render(scene, camera);
   });
 
-  return { setIncidents, popup, rescue, collapse, reset };
+  return { setIncidents, popup, rescue, collapse, reset, setDay: (progress) => (dayGoal = progress) };
 }
