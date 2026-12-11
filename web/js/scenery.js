@@ -102,7 +102,7 @@ export function decorate(group, roof, width, depth, top, random) {
 }
 
 // Asphalt roads with lane lines, sidewalks, street lights and trees.
-export function addStreets(scene, random) {
+export function addStreets(scene, random, reserved) {
   const asphalt = matte("#6a6d73");
   const paint = matte("#f4f1e6");
   const yellow = matte("#e8b93c");
@@ -161,7 +161,8 @@ export function addStreets(scene, random) {
     // Keep the working space in front of D3 clear as well.
     const inCity = (Math.abs(x) < 29 && z > -33 && z < 30) || (x > 0 && x < 34 && z > 0 && z < 40);
     const onRoad = Math.abs(x) < 6 || Math.abs(z) < 6 || Math.abs(z + 14) < 3;
-    if (inCity || onRoad) continue;
+    const taken = reserved.some(([x0, x1, z0, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1);
+    if (inCity || onRoad || taken) continue;
     planted++;
     add(scene, stem, trunk, x, 0.6, z);
     const size = 0.8 + random() * 0.8;
