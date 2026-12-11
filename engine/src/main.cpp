@@ -1,0 +1,75 @@
+// Survival City server: starts the HQ with its five starting units, the disaster timer and the HTTP routes.
+//   ./survival_server [--port=8080] [--interval=15] [--web=../web]
+// --interval is the seconds between random disasters (0 turns the timer off).
+// --web serves the game page from the same address, so http://localhost:8080/ works on its own.
+#include "Routes.h"
+
+#include "../third_party/httplib.h"
+
+#include <atomic>
+#include <csignal>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <thread>
+
+namespace {
+std::atomic<bool> stopping{false};
+httplib::Server* running = nullptr;
+
+void onSignal(int) {
+    stopping = true;
+    if (running) running->stop();
+}
+
+std::string option(int argc, char** argv, const std::string& name, const std::string& fallback) {
+    const std::string prefix = "--" + name + "=";
+    for (int i = 1; i < argc; ++i) {
+        std::string argument = argv[i];
+        if (argument.rfind(prefix, 0) == 0) return argument.substr(prefix.size());
+    }
+    return fallback;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    int port = std::atoi(option(argc, argv, "port", "8080").c_str());
+    int interval = std::atoi(option(argc, argv, "interval", "15").c_str());
+    std::string web = option(argc, argv, "web", "");
+
+    Server app;
+    // The five starting units from the demo scenario.
+    for (const char* type : {"Ambulance", "FireTruck", "Police", "Ambulance", "FireTruck"}) app.addUnit(type, {});
+
+    httplib::Server http;
+    registerRoutes(http, app);
+    if (!web.empty() && !http.set_mount_point("/", web)) {
+        std::cerr << "Could not serve the web folder: " << web << "\n";
+        return 1;
+    }
+
+    running = &http;
+    std::signal(SIGINT, onSignal);
+    std::signal(SIGTERM, onSignal);
+
+    // The disaster timer: the sensor detects a random disaster every few seconds.
+    std::thread timer([&] {
+        while (interval > 0 && !stopping) {
+            for (int waited = 0; waited < interval * 10 && !stopping; ++waited) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+            if (!stopping) app.simulate();
+        }
+    });
+
+    std::cout << "Survival City server on http://127.0.0.1:" << port << "/"
+              << (interval > 0 ? ", a disaster every " + std::to_string(interval) + " s" : ", timer off") << std::endl;
+    bool ok = http.listen("127.0.0.1", port); // local only: nobody else on the network can reach it
+    stopping = true;
+    timer.join();
+    if (!ok) {
+        std::cerr << "Could not listen on port " << port << "\n";
+        return 1;
+    }
+    return 0;
+}
