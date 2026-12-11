@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { lamps, add, box, makeVehicle, makePerson, makeInjured, makeStretcher, walk } from "./models.js";
 import { makeWaver } from "./danger.js";
+import { BAYS } from "./station.js";
 
 // Rescue teams: who goes where and the script each one follows.
 const DRIVE_SPEED = 13;
@@ -57,7 +58,6 @@ export function createRescue(scene) {
   function start(path, danger, { onRescued, onHome }) {
     const { door, out, along } = danger.spot;
     const target = path[path.length - 1];
-    const road = smooth(path);
     const root = new THREE.Group();
     scene.add(root);
     const job = { root, focus: door.clone(), watch: [], effects: [] };
@@ -73,14 +73,16 @@ export function createRescue(scene) {
     const vehicles = {};
     for (const [kind, ahead] of [["police", GAP], ["ambulance", 0], ["fire", -GAP]]) {
       const object = makeVehicle(kind);
+      // Each vehicle leaves from, and returns to, its own garage bay.
+      const road = smooth(path.map((point, i) => (i < 2 ? point.clone().setX(BAYS[kind]) : point)));
       object.visible = false;
       place(object, road[0]);
       object.rotation.y = Math.atan2(road[0].z - road[1].z, road[1].x - road[0].x);
-      vehicles[kind] = { object, stop: target.clone().addScaledVector(along, ahead) };
+      vehicles[kind] = { object, road, stop: target.clone().addScaledVector(along, ahead) };
     }
 
     const drive = (kind, delay, then) => {
-      const { object, stop } = vehicles[kind];
+      const { object, road, stop } = vehicles[kind];
       act(job, object, [
         ["wait", delay],
         ["do", () => {
@@ -212,7 +214,7 @@ export function createRescue(scene) {
       onRescued();
 
       let home = 0;
-      for (const { object, stop } of Object.values(vehicles)) {
+      for (const { object, road, stop } of Object.values(vehicles)) {
         act(job, object, [
           ["wait", 0.6],
           ["move", stop, DRIVE_SPEED],
