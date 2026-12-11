@@ -39,6 +39,7 @@ const observers = [];
 export const attach = (observer) => observers.push(observer);
 export const detach = (observer) => observers.splice(observers.indexOf(observer), 1);
 function notify(kind, text, extra = {}) {
+  if (live) return null; // live mode: the server writes the log and sends the events
   const event = { id: state.log.length + 1, kind, text, at: Math.round(state.time), notified: [], ...extra };
   state.log.push(event);
   for (const observer of [...observers]) observer.update(event);
@@ -56,6 +57,61 @@ const department = (name, reaction) => ({
 attach(department("Hospital", (event) => `preparing beds for ${event.people} people`));
 attach(department("Fire Station", (event) => (event.type === "Earthquake" ? "heavy rescue crews ready" : "trucks on standby")));
 attach(department("Police", (event) => `securing ${event.district}`));
+
+// ---- Live mode: the C++ server is the source of truth for units, incidents, the plan and the log ----
+// engine.js turns this on when it finds a server. The game keeps only the day clock, hearts and score.
+let live = null;
+const gone = new Set(); // incidents already finished or lost here: ignore them if the server still lists them
+const PLAN_KEYS = { NearestFirst: "nearest", MostCriticalFirst: "critical", LargestGroupFirst: "largest" };
+export const goLive = (hooks) => (live = hooks);
+export const isLive = () => Boolean(live);
+
+// Copies the server's snapshot into the game state. Objects are kept by id, so the crews and incidents
+// the screen is already holding stay valid.
+export function adoptServer(server) {
+  if (!live) return;
+  const known = new Map(state.garage.map((unit) => [unit.id, unit]));
+  state.garage = server.units.map((item) => {
+    const unit = known.get(item.id) ?? { id: item.id };
+    Object.assign(unit, { type: item.type, upgrades: item.upgrades });
+    unit.busy = item.busy || Boolean(unit.away); // a unit is "away" until its vehicles are back in the garage
+    return unit;
+  });
+  const have = new Map(state.incidents.map((incident) => [incident.id, incident]));
+  state.incidents = server.incidents.filter((item) => !gone.has(item.id)).map((item) => {
+    const incident = have.get(item.id) ?? { id: item.id, district: item.district, type: item.type, people: item.people, total: 38 - 14 * pressure(), assigned: false };
+    if (!have.has(item.id)) incident.left = incident.total;
+    incident.assigned = item.assigned;
+    return incident;
+  });
+  state.plan = PLAN_KEYS[server.plan] ?? state.plan;
+}
+// The server accepted the dispatch: mark the incident and its crew here too.
+export function applyDispatch(sent) {
+  const incident = state.incidents.find((item) => item.id === sent.incident.id);
+  if (!incident) return null;
+  incident.onPlan = rescueOrder()[0] === incident; // did the player follow the playbook?
+  incident.assigned = true;
+  incident.crew = sent.units.map((item) => state.garage.find((unit) => unit.id === item.id)).filter(Boolean);
+  incident.crew.forEach((unit) => { unit.busy = true; unit.away = true; });
+  state.orders.push(incident);
+  return incident;
+}
+export function applyUndo(done) {
+  const incident = state.incidents.find((item) => item.id === done.incident?.id);
+  if (!incident) return;
+  state.orders.splice(state.orders.indexOf(incident), 1);
+  incident.assigned = false;
+  incident.crew?.forEach((unit) => { unit.busy = false; unit.away = false; });
+  incident.crew = null;
+}
+export function applyPlan(name) {
+  state.plan = PLAN_KEYS[name] ?? state.plan;
+}
+// Events from the server's stream go into the log the Garage panel shows.
+export function pushLog(event) {
+  state.log.push({ ...event, at: Math.round(state.time) });
+}
 
 export const state = {};
 let spawnIn = 0;
@@ -78,7 +134,11 @@ function reset(phase) {
 }
 reset("ready");
 
-export const startGame = () => reset("playing");
+export const startGame = () => {
+  reset("playing");
+  gone.clear();
+  live?.reset(); // the server starts a new day too
+};
 // How much of the day has passed, and what to call that part of it.
 export const dayProgress = () => (state.phase === "ready" ? 0.05 : 1 - state.time / GAME_TIME);
 export const dayName = () =>
@@ -101,6 +161,10 @@ function spawn() {
   if (state.phase !== "playing") return null;
   const calm = DISTRICTS.filter((id) => !state.incidents.some((item) => item.district === id));
   if (!calm.length || state.incidents.length >= Math.min(MAX_INCIDENTS, incidentLimit())) return null;
+  if (live) {
+    live.spawn(); // the server's sensor picks the disaster; it shows up here on the next sync
+    return null;
+  }
   const total = 38 - 14 * pressure();
   let type = ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)];
   let district = calm[Math.floor(Math.random() * calm.length)];
@@ -140,6 +204,8 @@ export function tick(delta) {
   }
   const lost = state.incidents.filter((incident) => incident.left <= 0);
   state.incidents = state.incidents.filter((incident) => incident.left > 0);
+  for (const incident of lost) live?.expire(incident.id);
+  for (const incident of lost) gone.add(incident.id);
   for (const incident of lost) notify("lost", `Too late in ${incident.district}`, { district: incident.district });
   if (lost.length) {
     state.hearts = Math.max(0, state.hearts - lost.length);
@@ -176,12 +242,14 @@ export function rescued(incident) {
   state.score += points;
   state.saved += incident.people;
   state.incidents = state.incidents.filter((item) => item !== incident);
+  gone.add(incident.id);
+  live?.resolve(incident.id);
   notify("rescue", `${incident.district}: ${incident.people} saved, +${points}`, { district: incident.district });
   return points;
 }
 
 export function teamHome(crew) {
-  crew.forEach((unit) => (unit.busy = false));
+  crew.forEach((unit) => { unit.busy = false; unit.away = false; });
 }
 
 // Decorator effects: the right equipment for the disaster earns extra points.

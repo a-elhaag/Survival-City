@@ -3,7 +3,20 @@
 // and the same calls go to the real server instead.
 import * as game from "./api.js";
 
-const REAL = new URLSearchParams(location.search).get("engine");
+// Which engine? ?engine=http://host:port uses that server. Otherwise the page asks the address it came from:
+// if the C++ server answers /api/state there, the game plays on the real server. If not, the fake game runs.
+const PARAM = new URLSearchParams(location.search).get("engine");
+let REAL = PARAM; // a base URL, "" for the same address, or null for the fake engine
+export const ready = (async () => {
+  if (REAL === null) {
+    try {
+      const response = await fetch("/api/state");
+      if (response.ok && (response.headers.get("content-type") || "").includes("json")) REAL = "";
+    } catch { /* no server here: play on the fake engine */ }
+  }
+  if (REAL !== null) startLive();
+})();
+export const isLive = () => REAL !== null;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const unitView = (unit) => ({ id: unit.id, type: unit.type, upgrades: [...unit.upgrades], description: game.describe(unit), busy: Boolean(unit.busy) });
@@ -48,26 +61,88 @@ const routes = {
   "GET /api/log": () => game.state.log,
 };
 
-// Like fetch: answers later, with JSON, or rejects with an error that has a status.
-export async function request(method, route, body = {}) {
-  if (REAL) {
+// ---- Real server ----
+// Every call to the server waits for the one before it, so a slow answer can never overwrite a newer one.
+let chain = Promise.resolve();
+function call(method, route, body = {}) {
+  const run = async () => {
     const response = await fetch(REAL + route, { method, headers: { "Content-Type": "application/json" }, body: method === "GET" ? undefined : JSON.stringify(body) });
     if (!response.ok) throw fail(response.status, await response.text());
     return response.json();
-  }
-  const handler = routes[`${method} ${route}`];
+  };
+  const result = chain.then(run, run);
+  chain = result.catch(() => {});
+  return result;
+}
+const sync = async () => game.adoptServer(await call("GET", "/api/state"));
+
+function startLive() {
+  // The game tells the server about the day starting, a disaster to create, a rescue and a place that was lost.
+  game.goLive({
+    reset: () => call("POST", "/api/reset").then(game.adoptServer).catch(console.warn),
+    spawn: () => call("POST", "/api/simulate").then(sync).catch(() => {}),
+    resolve: (incidentId) => call("POST", "/api/resolve", { incidentId }).catch(console.warn),
+    expire: (incidentId) => call("POST", "/api/expire", { incidentId }).catch(console.warn),
+  });
+  // The server also makes disasters on its own timer, and units change state: look at it twice a second.
+  setInterval(() => game.state.phase === "playing" && sync().catch(() => {}), 500);
+}
+
+const liveRoutes = {
+  "GET /api/state": () => call("GET", "/api/state"),
+  "POST /api/units": async (body) => {
+    const unit = await call("POST", "/api/units", body); // Factory + Decorator, built by the server
+    await sync();
+    return unit;
+  },
+  "POST /api/dispatch": async ({ district }) => {
+    const sent = await call("POST", "/api/dispatch", { district }); // Command: the server stores the order
+    game.applyDispatch(sent);
+    return sent;
+  },
+  "POST /api/undo": async () => {
+    const done = await call("POST", "/api/undo");
+    game.applyUndo(done);
+    return done;
+  },
+  "POST /api/plan": async (body) => {
+    const done = await call("POST", "/api/plan", body); // Strategy: the server re-sorts
+    game.applyPlan(done.plan);
+    return done;
+  },
+  "POST /api/simulate": async () => {
+    const done = await call("POST", "/api/simulate");
+    await sync();
+    return done;
+  },
+  "GET /api/log": () => call("GET", "/api/log"),
+};
+
+// Like fetch: answers later, with JSON, or rejects with an error that has a status.
+export async function request(method, route, body = {}) {
+  await ready;
+  const handler = (REAL !== null ? liveRoutes : routes)[`${method} ${route}`];
   if (!handler) throw fail(404, `No route ${method} ${route}`);
   return handler(body);
 }
 
 // GET /api/events: live events. The fake engine is an Observer; the real one is a Server-Sent Events stream.
 export function subscribe(onEvent) {
-  if (REAL) {
-    const stream = new EventSource(REAL + "/api/events");
-    stream.onmessage = (message) => onEvent(JSON.parse(message.data));
-    return () => stream.close();
-  }
-  const observer = { name: "Screen", update: onEvent };
-  game.attach(observer);
-  return () => game.detach(observer);
+  let stop = () => {};
+  ready.then(() => {
+    if (REAL !== null) {
+      const stream = new EventSource(REAL + "/api/events");
+      stream.onmessage = (message) => {
+        const event = JSON.parse(message.data);
+        game.pushLog(event);
+        onEvent(event);
+      };
+      stop = () => stream.close();
+    } else {
+      const observer = { name: "Screen", update: onEvent };
+      game.attach(observer);
+      stop = () => game.detach(observer);
+    }
+  });
+  return () => stop();
 }
