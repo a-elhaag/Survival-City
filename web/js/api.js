@@ -11,11 +11,12 @@ export const UNIT_TYPES = { Ambulance: "Ambulance", FireTruck: "Fire Truck", Pol
 export const UPGRADES = ["Oxygen", "Heavy Tools", "Medical Kit"];
 const MAX_UNITS = 9;
 
-export function buildUnit(type) {
+export function buildUnit(type, upgrades = []) {
   if (!UNIT_TYPES[type] || state.garage.length >= MAX_UNITS) return null;
-  const unit = { id: ++nextUnit, type, upgrades: [] };
+  // Decorator: each chosen upgrade wraps the unit, in the order picked.
+  const unit = { id: ++nextUnit, type, upgrades: UPGRADES.filter((name) => upgrades.includes(name)) };
   state.garage.push(unit);
-  notify("unit", `${UNIT_TYPES[type]} created`);
+  notify("unit", `${describe(unit)} created`);
   return unit;
 }
 const startingUnits = () => {
@@ -96,8 +97,9 @@ const WATERFRONT = ["D3", "D4"]; // the districts facing the Nile
 const pressure = () => 1 - state.time / GAME_TIME;
 
 function spawn() {
+  if (state.phase !== "playing") return null;
   const calm = DISTRICTS.filter((id) => !state.incidents.some((item) => item.district === id));
-  if (!calm.length || state.incidents.length >= MAX_INCIDENTS) return;
+  if (!calm.length || state.incidents.length >= MAX_INCIDENTS) return null;
   const total = 38 - 14 * pressure();
   let type = ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)];
   let district = calm[Math.floor(Math.random() * calm.length)];
@@ -118,7 +120,9 @@ function spawn() {
   };
   state.incidents.push(incident);
   notify("disaster", `${type} in ${district}: ${incident.people} trapped`, { district, type, people: incident.people, reactions: [] });
+  return incident;
 }
+export const simulate = spawn;
 
 // Moves the clock forward. Returns the districts that ran out of time.
 export function tick(delta) {
