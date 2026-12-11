@@ -396,8 +396,10 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   const clock = new THREE.Clock();
   let time = 0;
 
+  let paused = false;
   renderer.setAnimationLoop(() => {
-    const delta = Math.min(clock.getDelta(), 0.1);
+    const frameTime = Math.min(clock.getDelta(), 0.1);
+    const delta = paused ? 0 : frameTime; // paused: everything stands still, but the picture stays alive
     time += delta;
     const blend = 1 - Math.exp(-delta * 8); // settles in about 500ms
 
@@ -441,5 +443,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     controls.enabled = !on;
   };
 
-  return { attract, setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
+  const pause = (on) => (paused = on);
+
+  return { pause, attract, setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
 }

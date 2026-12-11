@@ -429,6 +429,11 @@ export const sound = {
   play(name) {
     if (!muted && unlocked && prefs().effects && SOUNDS[name]) SOUNDS[name]();
   },
+  // Pause the whole soundscape while the game is paused, and bring it back on resume.
+  pause(on) {
+    if (audio) (on ? audio.suspend() : audio.resume());
+    if ("speechSynthesis" in window) (on ? speechSynthesis.pause() : speechSynthesis.resume());
+  },
   // Set the muted state directly (the Settings panel uses this).
   setMuted(value) {
     muted = value;

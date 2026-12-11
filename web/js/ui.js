@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 // Pressing a building asks for help. Waiting calls are served by priority (the current playbook),
 // so the neediest place always gets the next free team, and the pressed one follows.
 const requested = new Set();
-const canRequest = (district) => state.phase === "playing" && !requested.has(district) &&
+const canRequest = (district) => state.phase === "playing" && !paused && !requested.has(district) &&
   state.incidents.some((incident) => incident.district === district && !incident.assigned);
 const city = createCity($("view"), { canHelp: canRequest, onBuildingClick });
 let last = null;
@@ -255,6 +255,7 @@ const BEST = "survival-city-best";
 const best = () => Number(localStorage.getItem(BEST)) || 0;
 
 function begin() {
+  setPaused(false);
   sound.music(true);
   city.reset();
   requested.clear();
@@ -292,11 +293,29 @@ const WAVES = {
 let lastName = "";
 let ending = false;
 
+// Pause and resume: the clock, the vehicles, the sounds and the countdowns all stand still.
+let paused = false;
+function setPaused(on) {
+  if (on === paused || (on && state.phase !== "playing")) return;
+  paused = on;
+  city.pause(on);
+  sound.pause(on);
+  $("paused").hidden = !on;
+  $("pause").textContent = on ? "▶" : "⏸";
+  $("pause").title = on ? "Resume (P)" : "Pause (P)";
+}
+$("pause").addEventListener("click", (event) => { event.stopPropagation(); setPaused(!paused); });
+$("resume").addEventListener("click", () => setPaused(false));
+$("pause-exit").addEventListener("click", () => { location.href = "start.html"; });
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape" || event.key.toLowerCase() === "p") setPaused(!paused);
+});
+
 function frame(now) {
   // A hidden tab pauses the game instead of eating the clock.
   const delta = last === null ? 0 : Math.min((now - last) / 1000, 0.1);
   last = now;
-  if (state.phase === "playing") {
+  if (state.phase === "playing" && !paused) {
     for (const district of tick(delta)) {
       city.collapse(district);
       city.popup(district, "Too late 💔", true);
