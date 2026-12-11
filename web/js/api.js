@@ -4,8 +4,9 @@ const GAME_TIME = 120;
 const PEOPLE = 3;
 const TEAMS = 2;
 const VEHICLES_PER_TEAM = 3;
-const MAX_INCIDENTS = 4;
-const STAR_SCORES = [150, 450, 800];
+const MAX_INCIDENTS = 3;
+const STAR_SCORES = [90, 240, 420];
+let nextId = 0;
 
 export const state = {};
 let spawnIn = 0;
@@ -35,8 +36,9 @@ const pressure = () => 1 - state.time / GAME_TIME;
 function spawn() {
   const calm = DISTRICTS.filter((id) => !state.incidents.some((item) => item.district === id));
   if (!calm.length || state.incidents.length >= MAX_INCIDENTS) return;
-  const total = 24 - 10 * pressure();
+  const total = 38 - 14 * pressure();
   state.incidents.push({
+    id: ++nextId,
     district: calm[Math.floor(Math.random() * calm.length)],
     type: Math.random() < 0.5 ? "Fire" : "Earthquake",
     total,
@@ -52,7 +54,7 @@ export function tick(delta) {
   spawnIn -= delta;
   if (spawnIn <= 0) {
     spawn();
-    spawnIn = 8 - 4.5 * pressure();
+    spawnIn = 12 - 5 * pressure();
   }
 
   for (const incident of state.incidents) {

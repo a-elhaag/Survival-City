@@ -159,3 +159,18 @@ export function makeStretcher(shirt, trousers, hat) {
   group.userData.walkers = bearers.map((person) => ({ legs: person.userData.limbs.legs, arms: [] }));
   return group;
 }
+
+// Swing legs and arms (or spin wheels) by how far something just moved. Zero means standing.
+export function walk(object, moved) {
+  const walkers = object.userData.walkers ?? (object.userData.limbs ? [object.userData.limbs] : []);
+  object.userData.stride = (object.userData.stride ?? 0) + moved * 2.6;
+  const swing = moved ? Math.sin(object.userData.stride) * 0.6 : 0;
+  for (const { legs, arms } of walkers) {
+    legs.forEach((leg, i) => (leg.rotation.z = i ? swing : -swing));
+    arms.forEach((arm, i) => {
+      arm.rotation.z = i ? -swing : swing;
+      arm.rotation.x = 0;
+    });
+  }
+  for (const wheel of object.userData.wheels ?? []) wheel.rotation.z -= moved * 2.3;
+}

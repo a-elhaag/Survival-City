@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { createRescue } from "./rescue.js";
 import { makeBlock, decorate, addStreets } from "./scenery.js";
-import { createDisaster } from "./effects.js";
+import { createDanger } from "./danger.js";
 import { makeCar } from "./models.js";
 
 // Block bounds on the ground plane. +x runs down-right on screen, +z down-left.
@@ -17,36 +17,35 @@ const DISTRICTS = {
 };
 const BASE_COLORS = ["#cfd8e3", "#efe3cb", "#ddc29c", "#c9987f", "#b7c3bd", "#e6e1d8"];
 const KINDS = {
-  Fire: { css: "fire", colors: ["#f6d29a", "#f3bc81", "#f0a868"] },
-  Earthquake: { css: "quake", colors: ["#f3b0a6", "#ee9b90", "#e8857a"] },
+  Fire: { css: "fire", icon: "🔥" },
+  Earthquake: { css: "quake", icon: "🏚️" },
 };
 const WHITE = new THREE.Color("#ffffff");
 const ROOF = 0.3; // how far roofs are lightened towards white
 
-// Road points from HQ to the spot on the road beside a building.
-function route(id, home) {
-  const block = DISTRICTS[id];
-  const x = (block.x[0] + block.x[1]) / 2;
-  const z = (block.z[0] + block.z[1]) / 2;
-  const side = Math.sign(x) * 2.4;
-  // Stay far enough from the junction for three vehicles to queue.
-  const reach = (value) => Math.sign(value) * Math.max(Math.abs(value), 12);
-  let points;
-  let away;
-  if (z > 0) {
-    points = [[side, 2.4], [side, reach(home.z)]];
-    away = [-Math.sign(x), 0];
-  } else if (z > -14) {
-    points = [[side, -2.4], [reach(home.x), -2.4]];
-    away = [0, 1];
-  } else {
-    points = [[side, -2.4], [side, -14], [reach(home.x), -14]];
-    away = [0, -1];
-  }
-  return {
-    path: points.map(([px, pz]) => new THREE.Vector3(px, 0, pz)),
-    away: new THREE.Vector3(away[0], 0, away[1]),
-  };
+// The side of each district that faces the camera and has open ground to work on.
+// "start" leads from HQ to the line the vehicles park on, at "park" along that axis.
+const FRONTS = {
+  D1: { face: "z", park: -13.5, start: [[2.4, 0], [2.4, -13.5]] },
+  D2: { face: "z", park: -13.5, start: [[-2.4, 0], [-2.4, -13.5]] },
+  D3: { face: "z", park: 33.5, start: [[2.4, 0], [2.4, 33.5]] },
+  D4: { face: "x", park: -0.8, start: [[-0.8, 0]] },
+  D5: { face: "z", park: -0.8, start: [[0, -0.8]] },
+  D6: { face: "z", park: -0.8, start: [[0, -0.8]] },
+};
+
+// Where the door is, where the vehicles stop and the road they take there.
+function approach(id, building) {
+  const { face, park, start } = FRONTS[id];
+  const [width, , depth] = building.size;
+  const out = new THREE.Vector3(face === "x" ? 1 : 0, 0, face === "z" ? 1 : 0);
+  const door = building.home.clone().addScaledVector(out, (face === "z" ? depth : width) / 2);
+  const stop = face === "z"
+    ? new THREE.Vector3(building.home.x, 0, park)
+    : new THREE.Vector3(park, 0, building.home.z);
+  const path = [...start.map(([x, z]) => new THREE.Vector3(x, 0, z)), stop];
+  const along = stop.clone().sub(path[path.length - 2]).normalize();
+  return { path, spot: { door, out, along, depth: stop.distanceTo(door) } };
 }
 
 export function createCity(container, { canHelp, onBuildingClick }) {
@@ -143,7 +142,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
         } else {
           surfaces.push(...decorate(group, roof, width, depth, height, random));
         }
-        buildings.push({ group, home, size: [width, top, depth], material, roof, surfaces, base, tint: random(), phase: random() * 10 });
+        buildings.push({ group, home, size: [width, top, depth], body: height, material, surfaces, base, col, row });
       }
     }
 
@@ -155,12 +154,20 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
     const element = document.createElement("div");
     element.className = "tag";
+    element.dataset.district = id;
+    const caption = document.createElement("span");
+    const meter = document.createElement("i");
+    element.append(caption, meter);
     const label = new CSS2DObject(element);
     label.position.set(center.x, 15, center.z);
     label.visible = false;
     scene.add(label);
 
-    districts[id] = { buildings, center, label, effects: createDisaster(scene, block, buildings, random), kind: null, strength: 0 };
+    // Only buildings on the front edge can be reached by a crew.
+    const reachable = buildings
+      .filter((one) => (FRONTS[id].face === "z" ? one.row === block.rows - 1 : one.col === block.cols - 1))
+      .sort((a, b) => b.body - a.body);
+    districts[id] = { buildings, reachable, center, label, caption, meter, danger: null, incident: null };
   }
 
   // HQ
@@ -189,6 +196,13 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   hqLabel.position.set(0, 13.6, 0);
   scene.add(hqLabel);
 
+  // A few lights are shared by all fires, so shaders are never rebuilt.
+  const lights = Array.from({ length: 4 }, () => {
+    const light = new THREE.PointLight("#ff7a1a", 0, 22, 1.5);
+    scene.add(light);
+    return light;
+  });
+
   // Vehicles
   const vehicles = [
     { axis: "x", lane: 1.6, at: -20, speed: 3.5, paint: "#e0a43a" },
@@ -201,19 +215,43 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     return { ...route, group };
   });
 
+  const dangers = () => Object.values(districts).map((district) => district.danger).filter((danger) => danger && !danger.gone);
+
+  function addDanger(id, incident) {
+    const district = districts[id];
+    district.danger?.dispose();
+    const building = district.reachable[Math.floor(Math.random() * 2)];
+    const { path, spot } = approach(id, building);
+    const used = dangers().map((danger) => danger.light);
+    const light = lights.find((item) => !used.includes(item));
+    district.danger = Object.assign(createDanger(scene, building, incident.type, spot, light), { light, path, sent: false });
+    district.incident = incident.id;
+    district.label.position.set(building.home.x, building.size[1] + 3.5, building.home.z);
+  }
+
   function setIncidents(incidents) {
     for (const [id, district] of Object.entries(districts)) {
       const incident = incidents.find((item) => item.district === id);
-      district.kind = incident?.type ?? null;
       district.label.visible = Boolean(incident);
-      if (!incident) continue;
+      if (!incident) {
+        const { danger } = district;
+        if (danger && !danger.sent && !danger.ending) danger.dispose();
+        continue;
+      }
+      if (district.incident !== incident.id) addDanger(id, incident);
+      district.danger.setProgress(incident.danger);
+
       const { element } = district.label;
-      const name = `tag ${KINDS[incident.type].css}${incident.urgent ? " urgent" : ""}`;
-      const text = `${id} ${incident.type} · ${incident.note}`;
+      const kind = KINDS[incident.type];
+      const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}`;
+      const text = `${kind.icon} ${incident.note}`;
       if (element.className !== name) element.className = name;
-      if (element.textContent !== text) element.textContent = text;
+      if (district.caption.textContent !== text) district.caption.textContent = text;
+      district.meter.style.setProperty("--danger", incident.danger.toFixed(2));
     }
   }
+
+  const collapse = (id) => districts[id].danger?.collapse();
 
   // Short message that floats up from a district.
   function popup(id, text, bad = false) {
@@ -229,42 +267,20 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   }
 
   const rescuers = createRescue(scene);
-  const outlines = new Set();
 
-  // Blue shell around the chosen building.
-  function outline(building) {
-    const [width, height, depth] = building.size;
-    const shape = new THREE.BoxGeometry(width + 0.5, height + 0.5, depth + 0.5);
-    const shell = new THREE.Mesh(
-      shape,
-      new THREE.MeshBasicMaterial({ color: "#2f6fd6", transparent: true, opacity: 0.28, depthWrite: false }),
-    );
-    shell.add(new THREE.LineSegments(new THREE.EdgesGeometry(shape), new THREE.LineBasicMaterial({ color: "#1b4fa8" })));
-    shell.position.set(building.home.x, height / 2, building.home.z);
-    scene.add(shell);
-    outlines.add(shell);
-    return shell;
-  }
-
-  function rescue(id, building, type, { onRescued, onHome }) {
-    const chosen = districts[id].buildings[building];
-    const shell = outline(chosen);
-    const { path, away } = route(id, chosen.home);
-    const aim = new THREE.Vector3(chosen.home.x, chosen.size[1] * 0.8, chosen.home.z);
-    rescuers.start(path, away, type, aim, {
-      onRescued() {
-        scene.remove(shell);
-        outlines.delete(shell);
-        onRescued();
-      },
-      onHome,
-    });
+  function rescue(id, { onRescued, onHome }) {
+    const { danger } = districts[id];
+    danger.sent = true;
+    rescuers.start(danger.path, danger, { onRescued, onHome });
   }
 
   function reset() {
     rescuers.reset();
-    for (const shell of outlines) scene.remove(shell);
-    outlines.clear();
+    for (const district of Object.values(districts)) {
+      district.danger?.dispose();
+      district.danger = district.incident = null;
+      district.label.visible = false;
+    }
   }
 
   const raycaster = new THREE.Raycaster();
@@ -277,7 +293,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   }
   const owner = (mesh) => mesh.parent.userData;
 
-  // The first building under the pointer that a team can be sent to.
+  // The first district under the pointer that a team can be sent to.
   function buildingAt(event) {
     const rect = labels.domElement.getBoundingClientRect();
     raycaster.setFromCamera(new THREE.Vector2(
@@ -293,12 +309,13 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   // A press that barely moved is a click; anything longer rotates the city.
   let pressed = null;
   labels.domElement.addEventListener("pointerdown", (event) => {
-    pressed = { x: event.clientX, y: event.clientY };
+    // Remember the label now: the orbit controls capture the pointer afterwards.
+    pressed = { x: event.clientX, y: event.clientY, district: event.target.closest(".tag")?.dataset.district };
   });
   labels.domElement.addEventListener("pointerup", (event) => {
     if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 6) return;
-    const found = buildingAt(event);
-    if (found) onBuildingClick(found.district, found.index);
+    const district = canHelp(pressed.district) ? pressed.district : buildingAt(event)?.district;
+    if (district) onBuildingClick(district);
   });
   labels.domElement.addEventListener("pointermove", (event) => {
     labels.domElement.style.cursor = buildingAt(event) ? "pointer" : "";
@@ -319,7 +336,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   function seeThrough(blend) {
     const blocking = new Set();
     let towerBlocks = false;
-    for (const item of rescuers.watched()) {
+    const burning = dangers().map((danger) => danger.building.group);
+    for (const item of [...rescuers.watched(), ...dangers().flatMap((danger) => danger.watched())]) {
       item.getWorldPosition(spot).y += 1.5;
       direction.copy(spot).sub(camera.position);
       raycaster.set(camera.position, direction.clone().normalize());
@@ -333,7 +351,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     cap.visible = !hq.material.transparent;
     for (const district of Object.values(districts)) {
       for (const { group, surfaces } of district.buildings) {
-        const goal = blocking.has(group) ? 0.25 : 1;
+        const goal = blocking.has(group) && !burning.includes(group) ? 0.25 : 1;
         for (const surface of surfaces) {
           surface.opacity += (goal - surface.opacity) * blend;
           setSeeThrough(surface);
@@ -377,7 +395,6 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   new ResizeObserver(resize).observe(container);
   resize();
 
-  const color = new THREE.Color();
   const clock = new THREE.Clock();
   let time = 0;
 
@@ -386,26 +403,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     time += delta;
     const blend = 1 - Math.exp(-delta * 8); // settles in about 500ms
 
-    for (const district of Object.values(districts)) {
-      const { kind } = district;
-      district.strength += ((kind ? 1 : 0) - district.strength) * blend;
-      const shake = kind === "Earthquake" ? district.strength * 0.09 : 0;
-
-      for (const building of district.buildings) {
-        if (kind) {
-          const shades = KINDS[kind].colors;
-          color.set(shades[Math.floor(building.tint * shades.length)]);
-        } else {
-          color.copy(building.base);
-        }
-        building.material.color.lerp(color, blend);
-        building.roof.color.copy(building.material.color).lerp(WHITE, ROOF);
-        building.group.position.x = building.home.x + Math.sin(time * 38 + building.phase) * shake;
-        building.group.position.z = building.home.z + Math.cos(time * 31 + building.phase) * shake;
-      }
-
-      district.effects.update(kind, time, blend);
-    }
+    for (const danger of dangers()) danger.update(delta, time);
 
     for (const vehicle of vehicles) {
       vehicle.at += vehicle.speed * delta;
@@ -424,5 +422,5 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     labels.render(scene, camera);
   });
 
-  return { setIncidents, popup, rescue, reset };
+  return { setIncidents, popup, rescue, collapse, reset };
 }

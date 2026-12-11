@@ -20,11 +20,15 @@ function render() {
   set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
   set("combo", `Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
-  city.setIncidents(state.incidents.map((incident) => ({
-    ...incident,
-    note: incident.assigned ? "help coming" : `${Math.ceil(incident.left)}s`,
-    urgent: !incident.assigned && incident.left < 6,
-  })));
+  city.setIncidents(state.incidents.map((incident) => {
+    const danger = 1 - incident.left / incident.total; // 0 just started, 1 too late
+    return {
+      ...incident,
+      danger,
+      note: incident.assigned ? "Rescuing…" : "Help! 3 trapped",
+      urgent: !incident.assigned && danger > 0.65,
+    };
+  }));
 }
 
 function showEnd() {
@@ -37,9 +41,10 @@ function showEnd() {
   $("screen").hidden = false;
 }
 
-function onBuildingClick(district, building) {
+function onBuildingClick(district) {
   const incident = sendTeam(district);
-  city.rescue(district, building, incident.type, {
+  render();
+  city.rescue(district, {
     onRescued() {
       city.popup(district, `+${rescued(incident)}`);
       render();
@@ -64,7 +69,10 @@ function frame(now) {
   const delta = last === null ? 0 : Math.min((now - last) / 1000, 0.1);
   last = now;
   if (state.phase === "playing") {
-    for (const district of tick(delta)) city.popup(district, "Too late 💔", true);
+    for (const district of tick(delta)) {
+      city.collapse(district);
+      city.popup(district, "Too late 💔", true);
+    }
     render();
     if (state.phase === "over") {
       city.reset();
