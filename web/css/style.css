@@ -195,3 +195,41 @@ body {
   15% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+.playbook {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.cards { display: flex; gap: 8px; }
+.card-plan {
+  width: 150px;
+  padding: 8px 10px;
+  border: 1px solid rgb(0 0 0 / 0.08);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.07);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+}
+.card-plan b { display: block; font-size: 12px; }
+.card-plan span { color: #77716a; font-size: 11px; }
+.card-plan:hover { transform: translateY(-2px); }
+.card-plan.on { transform: translateY(-8px); border-color: #2f6fb0; box-shadow: 0 8px 18px rgb(47 111 176 / 0.28); }
+.order { display: flex; gap: 4px; min-height: 22px; font-size: 11px; color: #4a453f; }
+.order span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  animation: slide 0.35s ease-out;
+}
+.order span:first-child { background: #2f6fb0; color: #fff; }
+@keyframes slide { from { opacity: 0; transform: translateY(8px); } }
