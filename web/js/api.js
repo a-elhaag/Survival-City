@@ -7,6 +7,31 @@ const VEHICLES_PER_TEAM = 3;
 const MAX_INCIDENTS = 3;
 const STAR_SCORES = [90, 240, 420];
 let nextId = 0;
+let nextUnit = 0;
+
+// Factory: one garage per unit type builds the unit. Decorator: upgrades wrap it and stack.
+export const UNIT_TYPES = { Ambulance: "Ambulance", FireTruck: "Fire Truck", Police: "Police" };
+export const UPGRADES = ["Oxygen", "Heavy Tools", "Medical Kit"];
+const MAX_UNITS = 9;
+
+export function buildUnit(type) {
+  if (!UNIT_TYPES[type] || state.garage.length >= MAX_UNITS) return null;
+  const unit = { id: ++nextUnit, type, upgrades: [] };
+  state.garage.push(unit);
+  return unit;
+}
+const startingUnits = () => {
+  nextUnit = 0;
+  return ["Ambulance", "FireTruck", "Police", "Ambulance", "FireTruck"].map((type) => ({ id: ++nextUnit, type, upgrades: [] }));
+};
+// Same text the C++ description() gives: "Fire Truck + Oxygen + Heavy Tools".
+export const describe = (unit) => [UNIT_TYPES[unit.type], ...unit.upgrades].join(" + ");
+export function upgradeUnit(id, name) {
+  const unit = state.garage.find((item) => item.id === id);
+  if (!unit || !UPGRADES.includes(name) || unit.upgrades.includes(name)) return null;
+  unit.upgrades.push(name);
+  return unit;
+}
 
 export const state = {};
 let spawnIn = 0;
@@ -20,6 +45,7 @@ function reset(phase) {
     score: 0,
     combo: 0,
     teams: TEAMS,
+    garage: startingUnits(),
     incidents: [],
   });
   spawnIn = 0.5;

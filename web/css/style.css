@@ -124,3 +124,37 @@ body {
 .tag.hq i { display: none; }
 
 .night .hint { color: #cdd6ea; }
+
+.garage {
+  position: absolute;
+  z-index: 2;
+  top: 44px;
+  right: 9px;
+  width: 250px;
+  max-height: calc(100% - 60px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid rgb(0 0 0 / 0.06);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+.garage[hidden] { display: none; }
+.garage h2 { margin-bottom: 8px; font-size: 13px; }
+.garage .build { display: flex; gap: 4px; margin-bottom: 8px; }
+.garage button {
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid #d8d2c8;
+  border-radius: 6px;
+  background: #faf7f2;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.garage button:hover { background: #f0eadf; }
+.garage button.on { background: #2f6fb0; border-color: #2f6fb0; color: #fff; cursor: default; }
+.garage ul { list-style: none; display: grid; gap: 6px; }
+.garage li { padding: 6px; border-radius: 6px; background: #f6f3ee; }
+.garage li b { display: block; margin-bottom: 4px; font-weight: 600; }
+.garage .chips { display: flex; gap: 3px; }
