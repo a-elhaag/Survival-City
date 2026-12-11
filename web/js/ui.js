@@ -26,6 +26,7 @@ function render() {
   // Music gets tenser with more disasters; the engine hum follows the vehicles that are out.
   const out = state.phase === "playing" ? state.garage.filter((unit) => unit.busy).length : 0;
   sound.tension(state.incidents.length / 4, dayProgress() > 0.6);
+  sound.hazards(state.phase === "playing" && state.incidents.some((i) => i.type === "Fire"), state.phase === "playing" && state.incidents.some((i) => i.type === "Flood"));
   sound.engine(out ? 0.3 + 0.7 * Math.min(1, out / 9) : 0);
   set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
   $("undo").disabled = !canUndo();
@@ -74,6 +75,7 @@ function showEnd() {
   set("title", lost ? "GAME OVER" : "You kept the city safe all day!");
   sound.music(false);
   sound.play(lost ? "gameover" : "win");
+  sound.say(lost ? "Game over. The city needed you." : "Day complete. Well done, commander.");
   set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
   set("text", `${lost ? "Too many places were left without help. " : ""}${state.score} points · ${state.saved} people saved`);
   set("start", "Play again");
@@ -135,6 +137,10 @@ const EVENT_SOUNDS = { dispatch: "dispatch", undo: "rewind", rescue: "cheer", lo
 subscribe((event) => {
   {
     sound.play(event.kind === "disaster" ? event.type : EVENT_SOUNDS[event.kind]);
+    // The dispatcher reads out each new disaster.
+    if (event.kind === "disaster" && event.district) {
+      sound.say(`${event.type} in district ${event.district.replace("D", "")}. ${event.people ?? "Several"} people trapped.`);
+    }
     drawLog();
     if (!ALERT_TITLES[event.kind]) return;
     const card = document.createElement("div");
