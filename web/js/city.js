@@ -260,6 +260,15 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     rescuers.start(danger.path, danger, { onRescued, onHome }, upgrades);
   }
 
+  // Undo: take the order back. The vehicles drive home and the district goes back to waiting.
+  function undo(id) {
+    const { danger } = districts[id];
+    if (!danger) return;
+    rescuers.cancel(danger);
+    danger.sent = false;
+    danger.restore();
+  }
+
   function reset() {
     rescuers.reset();
     for (const district of Object.values(districts)) {
@@ -417,5 +426,5 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     labels.render(scene, camera);
   });
 
-  return { setIncidents, popup, rescue, collapse, reset, setDay: (progress) => (dayGoal = progress) };
+  return { setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
 }
