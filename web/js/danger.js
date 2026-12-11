@@ -177,14 +177,44 @@ export function createDanger(scene, building, type, spot, light) {
     rain.frustumCulled = false;
     root.add(rain);
 
-    return { body, surface, drops, rain, edge: reach - back, level: 0 };
+    // The wave: water rolls in from the Nile wall and spreads over the street towards the house.
+    const dist = out.z ? Math.max(depth + 2, 38.1 - door.z) : depth + 4;
+    const across_ = wide + 10;
+    const sheetSize = out.z ? [across_, 1, 1] : [1, 1, across_];
+    const sheet = add(root, new THREE.BoxGeometry(...sheetSize),
+      new THREE.MeshLambertMaterial({ ...paint, opacity: 0.55 }), 0, 0, 0);
+    sheet.castShadow = false;
+    const foam = add(root, new THREE.BoxGeometry(out.z ? across_ : 0.6, 0.5, out.z ? 0.6 : across_),
+      new THREE.MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0.9 }), 0, 0, 0);
+    foam.castShadow = false;
+    const shoreAt = door.clone().addScaledVector(out, dist);
+
+    return { body, surface, sheet, foam, shoreAt, dist, drops, rain, edge: reach - back, level: 0, street: 0, arrive: 0 };
   }
 
   function updateFlood(delta, time) {
-    let goal = 0.35 + progress * height * 0.6;
-    if (fallen !== null) goal = height + 0.3; // too late: it reaches the roof
-    if (cheering !== null) goal = 0;
+    water.arrive = Math.min(1, water.arrive + delta / 3.5); // the wave takes a few seconds to arrive
+    const reached = water.arrive >= 1;
+    let goal = reached ? 0.35 + progress * height * 0.6 : 0;
+    let streetGoal = 0.12 + progress * 0.25;
+    if (fallen !== null && reached) {
+      goal = height + 0.3; // too late: it reaches the roof
+      streetGoal = 0.6;
+    }
+    if (cheering !== null) goal = streetGoal = 0;
     water.level += (goal - water.level) * Math.min(1, delta * 1.4);
+    water.street += (streetGoal - water.street) * Math.min(1, delta * 1.4);
+
+    // The street sheet grows from the wall towards the house; foam rides on its front.
+    const run = water.dist * water.arrive;
+    const slide = water.shoreAt.clone().addScaledVector(out, -run / 2);
+    const height_ = Math.max(0.01, water.street * Math.min(1, water.arrive * 3));
+    water.sheet.visible = water.arrive > 0.01;
+    water.sheet.scale.set(out.z ? 1 : Math.max(0.01, run), height_, out.z ? Math.max(0.01, run) : 1);
+    water.sheet.position.set(slide.x, height_ / 2, slide.z);
+    const crest = water.shoreAt.clone().addScaledVector(out, -run);
+    water.foam.position.set(crest.x, 0.25 + Math.sin(time * 9) * 0.06, crest.z);
+    water.foam.visible = cheering === null && water.arrive < 1;
 
     water.body.scale.y = Math.max(0.01, water.level);
     water.body.position.y = water.level / 2;

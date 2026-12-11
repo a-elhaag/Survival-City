@@ -34,7 +34,7 @@ const FRONTS = {
   D1: { face: "z", park: -13.5, start: [...OUT, [2.4, -0.8], [2.4, -13.5]] },
   D2: { face: "z", park: -13.5, start: [...OUT, [-2.4, -0.8], [-2.4, -13.5]] },
   D3: { face: "z", park: 33.5, start: [...OUT, [2.4, -0.8], [2.4, 33.5]] },
-  D4: { face: "x", park: -0.8, start: [...OUT, [-0.8, -0.8]] },
+  D4: { face: "z", park: 33.5, start: [...OUT, [-2.4, -0.8], [-2.4, 33.5]] },
   D5: { face: "z", park: -0.8, start: OUT },
   D6: { face: "z", park: -0.8, start: OUT },
 };
@@ -120,7 +120,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   box(86, 0.4, 86, matte("#dedacd"), 0, -0.2, 0).castShadow = false;
 
   addStreets(scene, random, PLACES);
-  addPlaces(scene);
+  const places = addPlaces(scene);
 
   const districts = {};
   let shops = 0;
@@ -384,6 +384,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     time += delta;
     const blend = 1 - Math.exp(-delta * 8); // settles in about 500ms
 
+    places.update(time);
     for (const danger of dangers()) danger.update(delta, time);
 
     day += (dayGoal - day) * Math.min(1, delta * 3);

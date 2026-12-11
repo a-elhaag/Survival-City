@@ -158,8 +158,7 @@ export function addStreets(scene, random, reserved) {
   while (planted < 90) {
     const x = random() * 82 - 41;
     const z = random() * 82 - 41;
-    // Keep the working space in front of D3 clear as well.
-    const inCity = (Math.abs(x) < 29 && z > -33 && z < 30) || (x > 0 && x < 34 && z > 0 && z < 40);
+    const inCity = Math.abs(x) < 29 && z > -33 && z < 30;
     const onRoad = Math.abs(x) < 6 || Math.abs(z) < 6 || Math.abs(z + 14) < 3;
     const taken = reserved.some(([x0, x1, z0, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1);
     if (inCity || onRoad || taken) continue;
