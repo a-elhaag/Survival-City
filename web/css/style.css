@@ -662,3 +662,34 @@ body {
 @keyframes bannerin { 0% { opacity: 0; transform: translateY(-14px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
 .screenflash.on { animation: edgeflash 0.6s ease-out; }
 @media (max-width: 760px) { .splash { top: 96px; } }
+
+/* ===== Creative, icon-free alerts ===== */
+/* A place in trouble: a ring that empties with the seconds in the middle, then the district and the details */
+.tag.fire, .tag.quake, .tag.flood {
+  display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 0; border-radius: 999px;
+  background: var(--paper); box-shadow: 0 4px 14px rgb(60 45 25 / 0.25), inset 0 0 0 1.5px var(--line);
+}
+.tag .ring {
+  --left: calc(1 - var(--danger, 0)); flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--left) * 360deg), color-mix(in srgb, var(--accent) 18%, transparent) 0);
+  position: relative; height: 38px; margin: 0;
+}
+.tag .ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--paper); }
+.tag .ring b { position: relative; font: 800 13px/1 system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tag .ring::after { display: none; }
+.tag span b { text-transform: uppercase; letter-spacing: 1px; font-size: 12px; font-weight: 800; }
+.tag span small { font-size: 11px; font-weight: 500; opacity: 0.85; }
+.tag.fire::after, .tag.quake::after, .tag.flood::after { box-shadow: none; }
+.tag.urgent .ring b { color: #c62828; animation: tick 1s steps(2) infinite; }
+@keyframes tick { 50% { opacity: 0.45; } }
+
+/* Alert cards: a bold block with the district code, then the words */
+.alert { display: flex; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 12px; box-shadow: 0 6px 18px rgb(60 45 25 / 0.24); }
+.alert .a-code { flex: none; display: grid; place-items: center; min-width: 54px; padding: 0 8px; font: 900 18px/1 "Arial Black", Impact, system-ui, sans-serif; letter-spacing: 0.5px; color: #fff; background: var(--accent); }
+.alert.disaster, .alert.lost { --accent: #c62828; }
+.alert.rescue { --accent: #1f8a4c; }
+.alert.dispatch { --accent: #d68400; }
+.alert.undo { --accent: #6a55d6; }
+.alert .a-body { padding: 9px 12px 11px; }
+.alert { box-shadow: 0 6px 18px rgb(60 45 25 / 0.24); }
+.alert .a-timer { background: var(--accent); }

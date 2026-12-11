@@ -40,7 +40,8 @@ function render() {
     return {
       ...incident,
       danger,
-      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} ${requested.has(incident.district) ? "Team coming" : "Help!"} · ${incident.people} trapped · ${Math.max(0, Math.ceil(incident.left))}s`,
+      seconds: Math.max(0, Math.ceil(incident.left)),
+      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} ${requested.has(incident.district) ? "Team coming" : "Help!"} · ${incident.people} trapped`,
       urgent: !incident.assigned && danger > 0.65,
     };
   }));
@@ -272,7 +273,7 @@ subscribe((event) => {
       });
       body.append(chips);
     }
-    card.append(body, Object.assign(document.createElement("i"), { className: "a-timer" }));
+    card.append(Object.assign(document.createElement("div"), { className: "a-code", textContent: event.district ?? "HQ" }), body, Object.assign(document.createElement("i"), { className: "a-timer" }));
     $("alerts").prepend(card);
     setTimeout(() => card.remove(), 5000);
     while ($("alerts").children.length > 4) $("alerts").lastChild.remove();
