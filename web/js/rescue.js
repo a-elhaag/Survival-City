@@ -62,7 +62,9 @@ export function createRescue(scene) {
     const target = path[path.length - 1];
     const root = new THREE.Group();
     scene.add(root);
-    const job = { root, focus: door.clone(), watch: [], effects: [] };
+    // walls: [x1, z1, x2, z2] segments that people on foot cannot cross.
+    // stops: points that make cars halt in front of the closed-off street.
+    const job = { root, focus: door.clone(), watch: [], effects: [], walls: [], stops: [] };
     jobs.add(job);
 
     const place = (object, position) => {
@@ -303,39 +305,83 @@ export function createRescue(scene) {
       }
     }
 
+    // Once both vehicles are in, the open end of the street is closed as well.
+    let closeRoad = () => {};
+    let parked = 0;
+    const arrived = () => {
+      if (++parked === 2) closeRoad();
+    };
+
     function crews() {
       if (danger.type === "Flood") {
-        drive("ambulance", 0, () => {});
-        drive("fire", 0.3, boatRescue);
+        drive("ambulance", 0, arrived);
+        drive("fire", 0.3, () => {
+          arrived();
+          boatRescue();
+        });
         return;
       }
-      drive("ambulance", 0, paramedics);
+      drive("ambulance", 0, () => {
+        arrived();
+        paramedics();
+      });
       drive("fire", 0.3, () => {
+        arrived();
         if (danger.type === "Fire") fightFire();
         climb(0, 0);
         climb(1, 0.7);
       });
     }
 
-    // Police go first: they move the crowd back and close the street off.
+    // Police go first. They stand outside the line, send the crowd back and only then put up the barriers.
     drive("police", 0, () => {
-      const officer = place(makePerson("#2b4f9e", "#16294f", "#16294f"), target.clone().addScaledVector(out, -1.5).addScaledVector(along, GAP));
-      job.watch.push(officer);
       const { depth } = danger.spot;
-      const panels = [-1, 1].flatMap((side) =>
-        Array.from({ length: Math.ceil((depth - 0.4) / 2) }, (_, i) => ({ position: front(side * 8.2, 1.2 + i * 2), side })));
-      act(job, officer, [
-        ["move", front(7.4, depth - 1.5), WALK_SPEED],
-        ["do", () => danger.clearCrowd()],
-        ...panels.flatMap(({ position }) => [
-          ["do", () => {
-            const barrier = place(makeBarrier(), position);
-            barrier.rotation.y = Math.atan2(-out.z, out.x);
-          }],
-          ["wait", 0.18],
-        ]),
-        ["do", crews],
-      ]);
+      const pavement = depth - 2.4; // where the pavement ends and the road begins
+      const roadEnd = depth + 3.7;
+      const outside = (side) => front(side * 9.7, pavement);
+      const uniform = ["#2b4f9e", "#16294f", "#16294f"];
+      const officers = [1, -1].map((side) => {
+        const officer = place(makePerson(...uniform), target.clone().addScaledVector(out, -1.6).addScaledVector(along, GAP + side * 0.7));
+        job.watch.push(officer);
+        return officer;
+      });
+
+      // Cars must stop well before either end of the closed-off street.
+      for (const side of [1, -1]) {
+        for (let at = pavement; at <= roadEnd; at += 1.6) job.stops.push(front(side * 8.6, at));
+      }
+
+      const panel = (side, forward) => ["do", () => {
+        const position = front(side * 8.2, forward);
+        const barrier = place(makeBarrier(), position);
+        barrier.rotation.y = Math.atan2(-out.z, out.x);
+        const half = out.clone().multiplyScalar(1);
+        job.walls.push([position.x - half.x, position.z - half.z, position.x + half.x, position.z + half.z]);
+        if (forward > pavement) job.stops.push(position);
+      }];
+      // From the road inwards, standing just outside the line.
+      const run = (side, from, to) => {
+        const steps = [];
+        for (let forward = from; forward >= to; forward -= 2) {
+          steps.push(["move", front(side * 9.7, forward), WALK_SPEED], panel(side, forward), ["wait", 0.25]);
+        }
+        return steps;
+      };
+
+      let ready = 0;
+      const lineUp = () => {
+        if (++ready === 2) crews();
+      };
+      // The far end is closed right across the road; the near end stays open for the crews.
+      const far = [["move", outside(1), WALK_SPEED], ["when", () => danger.crowdCleared()], ...run(1, roadEnd, 1.2), ["do", lineUp]];
+      const near = [["move", outside(-1), WALK_SPEED], ["when", () => danger.crowdCleared()], ...run(-1, pavement, 1.2), ["do", lineUp]];
+      act(job, officers[0], [["do", () => danger.clearCrowd()], ...far]);
+      act(job, officers[1], near);
+      closeRoad = () =>
+        act(job, officers[1], [...run(-1, roadEnd, pavement + 1.2).filter(Boolean)]);
+      for (const cone of [[-5.6, 1.1], [5.6, 1.1], [-5.6, 4.6], [5.6, 4.6]]) {
+        place(makeCone(), front(cone[0], cone[1]));
+      }
     });
   }
 
@@ -348,6 +394,9 @@ export function createRescue(scene) {
       if (kind === "do") {
         steps.shift();
         value();
+      } else if (kind === "when") {
+        if (!value()) break; // wait here until the condition holds
+        steps.shift();
       } else if (left <= 0) {
         break;
       } else if (kind === "wait") {
@@ -392,6 +441,8 @@ export function createRescue(scene) {
     },
     // Where each running rescue is, and everything that should stay in view.
     focus: () => [...jobs].map((job) => job.focus),
+    walls: () => [...jobs].flatMap((job) => job.walls),
+    stops: () => [...jobs].flatMap((job) => job.stops),
     watched: () => [...jobs].flatMap((job) => job.watch.filter((item) => item.parent)),
   };
 }

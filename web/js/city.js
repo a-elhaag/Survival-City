@@ -405,8 +405,9 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     streetLife.update(
       delta,
       dangers().filter((danger) => !danger.ending).map((danger) => danger.spot.door),
-      [...active, ...crowds].map((item) => item.position),
+      [...active, ...crowds].map((item) => item.position).concat(rescuers.stops()),
       wheeled,
+      rescuers.walls(),
     );
     follow(delta);
     seeThrough(blend);
