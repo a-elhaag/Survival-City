@@ -4,7 +4,7 @@ import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer
 import { createRescue } from "./rescue.js";
 import { makeBlock, decorate, addStreets } from "./scenery.js";
 import { createDanger } from "./danger.js";
-import { makeCar } from "./models.js";
+import { createStreetLife } from "./traffic.js";
 
 // Block bounds on the ground plane. +x runs down-right on screen, +z down-left.
 const DISTRICTS = {
@@ -203,17 +203,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     return light;
   });
 
-  // Vehicles
-  const vehicles = [
-    { axis: "x", lane: 1.6, at: -20, speed: 3.5, paint: "#e0a43a" },
-    { axis: "z", lane: -1.6, at: 14, speed: -2.8, paint: "#4f86c6" },
-  ].map((route) => {
-    const group = makeCar(route.paint);
-    const heading = route.speed > 0 ? 0 : Math.PI;
-    group.rotation.y = route.axis === "x" ? heading : heading - Math.PI / 2;
-    scene.add(group);
-    return { ...route, group };
-  });
+  const streetLife = createStreetLife(scene);
 
   const dangers = () => Object.values(districts).map((district) => district.danger).filter((danger) => danger && !danger.gone);
 
@@ -405,16 +395,16 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
     for (const danger of dangers()) danger.update(delta, time);
 
-    for (const vehicle of vehicles) {
-      vehicle.at += vehicle.speed * delta;
-      if (Math.abs(vehicle.at) > 36) vehicle.at = -Math.sign(vehicle.speed) * 36;
-      const alongX = vehicle.axis === "x";
-      vehicle.group.position.set(alongX ? vehicle.at : vehicle.lane, 0, alongX ? vehicle.lane : vehicle.at);
-    }
-
     rescuers.update(delta);
-    // Hide the passing traffic so it is not mistaken for the rescue teams.
-    for (const vehicle of vehicles) vehicle.group.visible = !rescuers.focus().length;
+    const active = rescuers.watched();
+    const crowds = dangers().flatMap((danger) => danger.watched());
+    streetLife.update(
+      delta,
+      dangers().filter((danger) => !danger.ending).map((danger) => danger.spot.door),
+      [...active, ...crowds].map((item) => item.position),
+      // Only vehicles have wheels.
+      active.filter((item) => item.userData.wheels).map((item) => item.position),
+    );
     follow(delta);
     seeThrough(blend);
     controls.update();
