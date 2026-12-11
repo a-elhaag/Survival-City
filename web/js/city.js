@@ -426,5 +426,12 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     labels.render(scene, camera);
   });
 
-  return { setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
+  // The first page: the city turns slowly on its own.
+  const attract = (on) => {
+    controls.autoRotate = on;
+    controls.autoRotateSpeed = 0.7;
+    controls.enabled = !on;
+  };
+
+  return { attract, setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
 }

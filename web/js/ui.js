@@ -3,7 +3,12 @@ import { createCity } from "./city.js";
 import { request, subscribe } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
-const city = createCity($("view"), { canHelp, onBuildingClick });
+// Pressing a building asks for help. Waiting calls are served by priority (the current playbook),
+// so the neediest place always gets the next free team, and the pressed one follows.
+const requested = new Set();
+const canRequest = (district) => state.phase === "playing" && !requested.has(district) &&
+  state.incidents.some((incident) => incident.district === district && !incident.assigned);
+const city = createCity($("view"), { canHelp: canRequest, onBuildingClick });
 let last = null;
 
 function set(id, text) {
@@ -28,7 +33,7 @@ function render() {
     return {
       ...incident,
       danger,
-      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} Help! ${incident.people} trapped`,
+      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} ${requested.has(incident.district) ? "Team coming soon" : "Help!"} ${incident.people} trapped`,
       urgent: !incident.assigned && danger > 0.65,
     };
   }));
@@ -59,10 +64,14 @@ function drawPlaybook() {
 
 function showEnd() {
   const count = stars();
-  set("title", state.hearts ? "You kept the city safe all day!" : "The city needed you");
+  const lost = !state.hearts;
+  $("screen").classList.toggle("over", lost);
+  set("title", lost ? "GAME OVER" : "You kept the city safe all day!");
   set("stars", "⭐".repeat(count) + "☆".repeat(3 - count));
-  set("text", `${state.score} points · ${state.saved} people saved`);
+  set("text", `${lost ? "Too many places were left without help. " : ""}${state.score} points · ${state.saved} people saved`);
   set("start", "Play again");
+  if (state.score > best()) localStorage.setItem(BEST, state.score);
+  showBest();
   $("stars").hidden = false;
   $("screen").hidden = false;
 }
@@ -150,7 +159,34 @@ function drawLog() {
   }));
 }
 
-async function onBuildingClick(district) {
+function onBuildingClick(district) {
+  requested.add(district);
+  render();
+  serve();
+}
+
+// Sends free teams to waiting calls. The highest priority incident always goes first,
+// even if the player pressed a different building; the pressed ones follow in priority order.
+async function serve() {
+  if (serving) return;
+  serving = true;
+  while (requested.size && canHelp(rescueOrder()[0]?.district)) {
+    const order = rescueOrder();
+    const next = order[0];
+    if (next.district !== [...requested][0] && !requested.has(next.district)) {
+      city.popup(next.district, "Most in need: going first");
+    }
+    requested.delete(next.district);
+    await dispatchTo(next.district);
+  }
+  for (const district of [...requested]) {
+    if (!state.incidents.some((incident) => incident.district === district && !incident.assigned)) requested.delete(district);
+  }
+  serving = false;
+}
+let serving = false;
+
+async function dispatchTo(district) {
   let sent;
   try {
     sent = await request("POST", "/api/dispatch", { district }); // Command: the order is stored
@@ -174,6 +210,7 @@ async function onBuildingClick(district) {
       teamHome(incident.crew);
       render();
       drawGarage();
+      serve(); // a team is free again: the next waiting call goes
     },
   });
   render();
@@ -196,13 +233,51 @@ $("undo").addEventListener("click", async () => {
   drawGarage();
 });
 
-$("start").addEventListener("click", () => {
+// Best score is kept in this browser only.
+const BEST = "survival-city-best";
+const best = () => Number(localStorage.getItem(BEST)) || 0;
+function showBest() {
+  set("best", best() ? `Best score: ${best()} points` : "Can you keep the city safe all day?");
+}
+showBest();
+city.attract(true);
+
+function begin() {
   city.reset();
+  requested.clear();
   startGame();
   drawGarage();
+  city.attract(false);
+  $("app").classList.remove("intro");
+  $("intro").hidden = true;
   $("screen").hidden = true;
   render();
-});
+}
+$("go").addEventListener("click", begin);
+$("start").addEventListener("click", begin);
+
+// A short announcement in the middle of the screen.
+function announce(text, bad = false) {
+  const banner = $("banner");
+  banner.textContent = text;
+  banner.classList.toggle("bad", bad);
+  banner.classList.remove("show");
+  void banner.offsetWidth;
+  banner.classList.add("show");
+}
+const HURT = () => {
+  const app = $("app");
+  app.classList.remove("hurt");
+  void app.offsetWidth;
+  app.classList.add("hurt");
+};
+const WAVES = {
+  "☀️ Noon": "☀️ Noon: more disasters at once!",
+  "🌇 Evening": "🌇 Evening: the city is getting busier!",
+  "🌙 Night": "🌙 Night falls: last stretch, hold on!",
+};
+let lastName = "";
+let ending = false;
 
 function frame(now) {
   // A hidden tab pauses the game instead of eating the clock.
@@ -212,11 +287,23 @@ function frame(now) {
     for (const district of tick(delta)) {
       city.collapse(district);
       city.popup(district, "Too late 💔", true);
+      announce(`💔 ${district} was lost!`, true);
+      HURT();
     }
     render();
-    if (state.phase === "over") {
-      city.reset();
-      showEnd();
+    const name = dayName();
+    if (name !== lastName) {
+      if (WAVES[name]) announce(WAVES[name]);
+      lastName = name;
+    }
+    if (state.phase === "over" && !ending) {
+      // The ruins stay on screen for a moment before the end card.
+      ending = true;
+      setTimeout(() => {
+        city.reset();
+        showEnd();
+        ending = false;
+      }, state.hearts ? 400 : 2600);
     }
   }
   requestAnimationFrame(frame);
