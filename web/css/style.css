@@ -327,3 +327,20 @@ body {
 }
 
 .menu.sound { right: 44px; font-size: 15px; }
+.menu.gear { right: 79px; font-size: 15px; }
+.stats { right: 118px; }
+.settings { position: absolute; z-index: 5; top: 44px; right: 9px; width: 300px; padding: 16px 16px 12px; border-radius: 14px; background: #fff;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.22); transform-origin: top right; transition: opacity .18s, transform .18s; }
+.settings.shut { opacity: 0; transform: scale(.94) translateY(-6px); pointer-events: none; }
+.settings h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #c0392b; }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #eee; font-weight: 600; font-size: 14px; }
+.srow small { display: block; font-weight: 400; font-size: 11px; color: #888; margin-top: 1px; }
+.settings .switch { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; border: 0; cursor: pointer; background: #cfcac2; transition: background .2s; }
+.settings .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
+.settings .switch.on { background: #e63946; }
+.settings .switch.on::after { transform: translateX(18px); }
+.settings .slider { width: 120px; accent-color: #e63946; cursor: pointer; }
+.sbtn { width: 100%; margin-top: 8px; padding: 9px; border-radius: 10px; border: 1px solid #ddd; background: #faf8f5; font: inherit; font-weight: 600; cursor: pointer; }
+.sbtn:hover { background: #f1ece5; }
+.sbtn.quit { background: #e63946; border-color: #e63946; color: #fff; }
+.sbtn.quit:hover { background: #c4101f; }

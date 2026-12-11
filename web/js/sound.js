@@ -3,6 +3,12 @@
 const KEY = "survival-city-muted";
 let audio = null;
 let unlocked = false; // true after the first click or key press
+const volume = () => { const v = Number(localStorage.getItem("survival-city-volume")); return localStorage.getItem("survival-city-volume") === null || Number.isNaN(v) ? 1 : v; };
+// The player's choices from the Settings panel (shared with the first page).
+const prefs = () => {
+  try { return { music: true, effects: true, voice: true, ...JSON.parse(localStorage.getItem("survival-city-settings") || "{}") }; }
+  catch { return { music: true, effects: true, voice: true }; }
+};
 let muted = localStorage.getItem(KEY) === "1";
 
 // Browsers only start sound after a click or key press, so every touch wakes the audio up.
@@ -208,7 +214,7 @@ const SOUNDS = {
 // The dispatcher: the browser's own text-to-speech, with a radio squelch before and after.
 let speaking = 0;
 function say(text) {
-  if (muted || !unlocked || !("speechSynthesis" in window)) return;
+  if (muted || !unlocked || !prefs().voice || !("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   SOUNDS.squelch();
   const speech = new SpeechSynthesisUtterance(text);
@@ -248,9 +254,10 @@ function startWorld() {
 function setWorld() {
   if (!world) return;
   const t = audio.currentTime;
-  world.traffic.gain.setTargetAtTime(level.traffic * 0.22, t, 0.5);
-  world.fire.gain.setTargetAtTime(level.fire * 0.14, t, 0.5);
-  world.water.gain.setTargetAtTime(level.flood * 0.12, t, 0.5);
+  const on = prefs().effects ? 1 : 0;
+  world.traffic.gain.setTargetAtTime(level.traffic * 0.22 * on, t, 0.5);
+  world.fire.gain.setTargetAtTime(level.fire * 0.14 * on, t, 0.5);
+  world.water.gain.setTargetAtTime(level.flood * 0.12 * on, t, 0.5);
 }
 
 // ---- Music and engine hum: both go through one master volume that the mute button controls ----
@@ -261,7 +268,7 @@ const loudness = () => {
     master = c.createGain();
     master.connect(c.destination);
   }
-  master.gain.value = muted ? 0 : 1;
+  master.gain.value = muted ? 0 : volume();
   return master;
 };
 
@@ -320,15 +327,16 @@ function playAhead() {
   if (!audio || audio.state !== "running") return;
   const beat = 60 / (88 + 34 * song.intensity); // faster when the city is in trouble
   const eighth = beat / 2;
+  const musicOn = prefs().music;
   if (song.next < audio.currentTime) song.next = audio.currentTime + 0.05;
   while (song.next < audio.currentTime + 0.4) {
     const step = song.step;
     const chord = (song.night ? NIGHT : DAY)[(step >> 4) % 4];
     const at = song.next;
-    if (step % 4 === 0) note(hz(chord[0] - 12), at, beat * 1.7, "triangle", 0.2); // bass
-    note(hz(chord[(step * 2 + (step >> 3)) % 3] + 12), at, eighth * 0.9, "square", 0.025 + 0.02 * song.intensity); // arpeggio
-    if (song.intensity > 0.25 && step % 2 === 1) drum(at, 8000, 0.05, 0.05); // hi-hat
-    if (song.intensity > 0.5 && step % 4 === 0) drum(at, 140, 0.18, 0.35); // kick
+    if (musicOn && step % 4 === 0) note(hz(chord[0] - 12), at, beat * 1.7, "triangle", 0.2); // bass
+    if (musicOn) note(hz(chord[(step * 2 + (step >> 3)) % 3] + 12), at, eighth * 0.9, "square", 0.025 + 0.02 * song.intensity); // arpeggio
+    if (musicOn && song.intensity > 0.25 && step % 2 === 1) drum(at, 8000, 0.05, 0.05); // hi-hat
+    if (musicOn && song.intensity > 0.5 && step % 4 === 0) drum(at, 140, 0.18, 0.35); // kick
     song.next += eighth;
     song.step++;
   }
@@ -343,6 +351,7 @@ function runMusic() {
 // The engine hum: two low saw waves that rise and fall with the number of vehicles out.
 let engine = null;
 let engineLevel = -1;
+let wantedEngine = 0;
 function setEngine(level) {
   if (!unlocked) return;
   const rounded = Math.round(level * 20) / 20;
@@ -407,10 +416,26 @@ export const sound = {
   say,
   // How many vehicles are out, from 0 to 1.
   engine(level) {
-    setEngine(level);
+    wantedEngine = level;
+    setEngine(prefs().effects ? level : 0);
+  },
+  // Called when the player changes a setting: the new volume and switches take effect now.
+  refresh() {
+    if (master) master.gain.value = muted ? 0 : volume();
+    setWorld();
+    setEngine(prefs().effects ? wantedEngine : 0);
+    if (!prefs().voice && "speechSynthesis" in window) speechSynthesis.cancel();
   },
   play(name) {
-    if (!muted && unlocked && SOUNDS[name]) SOUNDS[name]();
+    if (!muted && unlocked && prefs().effects && SOUNDS[name]) SOUNDS[name]();
+  },
+  // Set the muted state directly (the Settings panel uses this).
+  setMuted(value) {
+    muted = value;
+    localStorage.setItem(KEY, muted ? "1" : "0");
+    if (master) master.gain.value = muted ? 0 : volume();
+    if (muted && "speechSynthesis" in window) speechSynthesis.cancel();
+    return muted;
   },
   get muted() {
     return muted;
@@ -418,7 +443,7 @@ export const sound = {
   toggle() {
     muted = !muted;
     localStorage.setItem(KEY, muted ? "1" : "0");
-    if (master) master.gain.value = muted ? 0 : 1;
+    if (master) master.gain.value = muted ? 0 : volume();
     if (muted && "speechSynthesis" in window) speechSynthesis.cancel();
     if (!muted) SOUNDS.tick();
     return muted;

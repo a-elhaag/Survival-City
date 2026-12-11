@@ -28,7 +28,19 @@
       <div class="pill combo" id="combo" hidden></div>
     </div>
     <button class="menu sound" type="button" id="sound" aria-label="Sound on or off">🔊</button>
+    <button class="menu gear" type="button" id="gear" aria-label="Settings" title="Settings">⚙️</button>
     <button class="menu" type="button" id="menu" aria-label="Garage">⋯</button>
+    <aside class="settings shut" id="settings">
+      <h2>Settings</h2>
+      <div class="srow"><span>Sound<small>All sound on or off</small></span><button class="switch" id="s-sound" type="button" aria-label="Sound"></button></div>
+      <div class="srow"><span>Volume<small>How loud it is</small></span><input class="slider" id="s-volume" type="range" min="0" max="100" step="5"></div>
+      <div class="srow"><span>Music<small>The tune that speeds up in danger</small></span><button class="switch" id="s-music" type="button" aria-label="Music"></button></div>
+      <div class="srow"><span>Sound effects<small>Sirens, engines, fire, water</small></span><button class="switch" id="s-effects" type="button" aria-label="Sound effects"></button></div>
+      <div class="srow"><span>Dispatcher voice<small>Reads out each disaster</small></span><button class="switch" id="s-voice" type="button" aria-label="Dispatcher voice"></button></div>
+      <div class="srow"><span>Screen flashes<small>Red flash when you lose a heart</small></span><button class="switch" id="s-flash" type="button" aria-label="Screen flashes"></button></div>
+      <button class="sbtn" id="s-reset" type="button">Back to normal</button>
+      <button class="sbtn quit" id="s-quit" type="button">Quit to title</button>
+    </aside>
     <aside class="garage" id="garage" hidden>
       <h2>Garage</h2>
       <div class="build" id="build"></div>
