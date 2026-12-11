@@ -6,7 +6,7 @@ const END = 37;
 const SHIRTS = ["#e46f61", "#58a56f", "#8b6fc0", "#e5a93d", "#4f9fc4", "#d878a8", "#7d8a99", "#f2f0ea"];
 const PAINTS = ["#e0a43a", "#4f86c6", "#b9473f", "#5f9a78", "#e8e6df", "#6c6f78", "#8e6bb0", "#3f6f8f"];
 // Pavements: [axis walked along, fixed position on the other axis].
-const PAVEMENTS = [["x", 3.7], ["x", -3.7], ["z", 3.7], ["z", -3.7], ["x", -15.9], ["x", 36], ["z", 34]];
+const PAVEMENTS = [["x", 3.7], ["x", -3.7], ["z", 3.7], ["z", -3.7], ["x", -15.9], ["x", 36], ["z", 28.6]];
 const CYCLE = 14; // seconds for both roads to get a green light
 const SPEED = 5.5;
 

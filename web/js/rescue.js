@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { lamps, add, box, makeVehicle, makePerson, makeInjured, makeStretcher, walk } from "./models.js";
 import { makeWaver } from "./danger.js";
 import { BAYS } from "./station.js";
+import { HOSPITAL_X } from "./places.js";
 
 // Rescue teams: who goes where and the script each one follows.
 const DRIVE_SPEED = 13;
@@ -278,11 +279,19 @@ export function createRescue(scene) {
       onRescued();
 
       let home = 0;
-      for (const { object, road, stop } of Object.values(vehicles)) {
+      for (const [kind, { object, road, stop }] of Object.entries(vehicles)) {
+        const back = road.slice(0, -1).reverse().map((point) => ["move", point, DRIVE_SPEED]);
+        // The ambulance takes the patients to hospital before going home.
+        if (kind === "ambulance") {
+          back.splice(-1, 0,
+            ["move", new THREE.Vector3(HOSPITAL_X, 0, -0.8), DRIVE_SPEED],
+            ["wait", 1.5],
+            ["move", new THREE.Vector3(BAYS.ambulance, 0, -0.8), DRIVE_SPEED]);
+        }
         act(job, object, [
           ["wait", 0.6],
           ["move", stop, DRIVE_SPEED],
-          ...road.slice(0, -1).reverse().map((point) => ["move", point, DRIVE_SPEED]),
+          ...back,
           ["do", () => {
             root.remove(object);
             if (++home < 3) return;

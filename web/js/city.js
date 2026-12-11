@@ -4,6 +4,7 @@ import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer
 import { createRescue } from "./rescue.js";
 import { makeBlock, decorate, addStreets, lightUp } from "./scenery.js";
 import { createDay } from "./day.js";
+import { addPlaces, addShop, PLACES } from "./places.js";
 import { createDanger } from "./danger.js";
 import { createStreetLife } from "./traffic.js";
 import { createStation, BAYS, INSIDE } from "./station.js";
@@ -118,9 +119,11 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
   box(86, 0.4, 86, matte("#dedacd"), 0, -0.2, 0).castShadow = false;
 
-  addStreets(scene, random);
+  addStreets(scene, random, PLACES);
+  addPlaces(scene);
 
   const districts = {};
+  let shops = 0;
   for (const [id, block] of Object.entries(DISTRICTS)) {
     const cellX = (block.x[1] - block.x[0]) / block.cols;
     const cellZ = (block.z[1] - block.z[0]) / block.rows;
@@ -175,6 +178,12 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     scene.add(label);
 
     // Only buildings on the front edge can be reached by a crew.
+    // Shops on the ground floor of the buildings that face the open side.
+    const frontage = buildings.filter((one) => (FRONTS[id].face === "z" ? one.row === block.rows - 1 : one.col === block.cols - 1));
+    for (const building of frontage) {
+      building.surfaces.push(...addShop(building.group, shops++, FRONTS[id].face, building.size[0], building.size[2]));
+    }
+
     const reachable = buildings
       .filter((one) => (FRONTS[id].face === "z" ? one.row === block.rows - 1 : one.col === block.cols - 1))
       .sort((a, b) => b.body - a.body);
