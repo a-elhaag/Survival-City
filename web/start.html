@@ -4,199 +4,82 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Survival City</title>
-  <link rel="icon" href="data:,">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; overflow: hidden; font: 14px/18px system-ui, sans-serif; color: #3b2d1d; user-select: none; }
-    body.shake { animation: shake 0.12s 12; }
-    @keyframes shake { 25% { transform: translate(-5px, 3px); } 75% { transform: translate(5px, -3px); } }
-
-    /* ---------- Sky: one game day passes behind the page ---------- */
-    body { background: linear-gradient(#ffd9a8, #f6e6d0); animation: day 32s ease-in-out infinite alternate; }
-    @keyframes day {
-      0% { background: linear-gradient(#ffd9a8, #f6e6d0); }
-      38% { background: linear-gradient(#6fb4ee, #e6f1f9); }
-      68% { background: linear-gradient(#e9763f, #f7d3a8); }
-      100% { background: linear-gradient(#070e24, #26345c); }
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚨</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
     }
-    .night { position: fixed; inset: 0; pointer-events: none; opacity: 0; animation: nightonly 32s ease-in-out infinite alternate; }
-    @keyframes nightonly { 0%, 62% { opacity: 0; } 100% { opacity: 1; } }
-    .night i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; animation: twinkle 2s infinite alternate; }
-    @keyframes twinkle { to { opacity: 0.25; transform: scale(0.6); } }
-    .sun { position: fixed; left: 0; top: 0; font-size: 56px; animation: arc 32s ease-in-out infinite alternate; }
-    @keyframes arc { 0% { transform: translate(8vw, 40vh); } 38% { transform: translate(50vw, 7vh); } 100% { transform: translate(90vw, 36vh) rotate(40deg); } }
-    .cloud { position: fixed; font-size: 56px; opacity: 0.85; animation: float linear infinite; }
-    @keyframes float { from { left: -140px; } to { left: 105vw; } }
-    /* searchlights sweep the sky at night */
-    .beam { position: fixed; bottom: 150px; width: 120px; height: 62vh; transform-origin: 50% 100%; background: linear-gradient(rgb(255 255 230 / 0.55), transparent); clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0); animation: sweep 7s ease-in-out infinite alternate; }
-    .beam.b1 { left: 14vw; } .beam.b2 { right: 12vw; animation-delay: -3.5s; }
-    @keyframes sweep { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
-    .beams { opacity: 0; animation: nightonly 32s ease-in-out infinite alternate; }
-
-    /* ---------- Alert ticker ---------- */
-    .ticker { position: fixed; top: 0; left: 0; right: 0; height: 32px; background: #c2342f; color: #fff; overflow: hidden; z-index: 5; box-shadow: 0 2px 10px rgb(0 0 0 / 0.3); }
-    .ticker div { position: absolute; white-space: nowrap; line-height: 32px; font-weight: 700; letter-spacing: 1px; animation: ticker 28s linear infinite; }
-    @keyframes ticker { from { left: 100%; } to { left: -150%; } }
-
-    /* ---------- The city ---------- */
-    .far { position: fixed; left: 0; right: 0; bottom: 56px; height: 62%; opacity: 0.35; filter: blur(0.5px); }
-    .skyline { position: fixed; left: 0; right: 0; bottom: 56px; height: 52%; }
-    .b { position: absolute; bottom: 0; border-radius: 3px 3px 0 0; }
-    .b::after { content: ""; position: absolute; inset: 8px 6px; background: rgb(255 226 150 / 0.85); -webkit-mask: radial-gradient(circle, #000 55%, transparent 60%) 0 0 / 14px 14px; mask: radial-gradient(circle, #000 55%, transparent 60%) 0 0 / 14px 14px; animation: lights 6s infinite alternate; }
-    @keyframes lights { to { opacity: 0.7; } }
-    .far .b::after { display: none; }
-    .b.fire, .b.quake { cursor: pointer; }
-    .b.quake { animation: quake 0.35s infinite; transform-origin: bottom; }
-    @keyframes quake { 25% { transform: rotate(-1.4deg) translateX(-2px); } 75% { transform: rotate(1.4deg) translateX(2px); } }
-    .tower { position: absolute; bottom: 100%; left: 50%; width: 3px; height: 70px; background: #3b2d1d; }
-    .tower::after { content: ""; position: absolute; top: -5px; left: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; animation: blink 1.2s infinite; box-shadow: 0 0 10px #ff3b30; }
-    @keyframes blink { 50% { opacity: 0.15; } }
-    .flames { position: absolute; left: 50%; top: -30px; translate: -50% 0; font-size: 36px; animation: flicker 0.35s infinite alternate; pointer-events: none; white-space: nowrap; filter: drop-shadow(0 0 14px #ff8a1a); }
-    .flames.out { animation: none; opacity: 0; transition: opacity 0.4s; }
-    @keyframes flicker { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.25) rotate(5deg); } }
-    .puff { position: absolute; font-size: 28px; animation: smoke 2.6s ease-out infinite; opacity: 0; pointer-events: none; }
-    @keyframes smoke { 0% { opacity: 0.8; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(26px, -90px) scale(1.7); } }
-    .pop { position: fixed; z-index: 4; font: 700 15px system-ui, sans-serif; color: #fff; background: #3f9a5f; padding: 3px 10px; border-radius: 999px; animation: up 1.3s ease-out forwards; pointer-events: none; }
-    @keyframes up { to { transform: translateY(-50px); opacity: 0; } }
-    .tip { position: absolute; font: 700 11px system-ui, sans-serif; background: #fff; color: #c2342f; padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); animation: bob 0.8s infinite alternate; pointer-events: none; white-space: nowrap; }
-    @keyframes bob { to { transform: translateY(-5px); } }
-
-    .road { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: #4a4d54; z-index: 2; }
-    .road::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; border-top: 4px dashed #e8b93c; }
-    .veh { position: fixed; bottom: 12px; font-size: 38px; z-index: 3; cursor: pointer; }
-    .veh.car { animation: drive linear infinite; }
-    @keyframes drive { from { left: -80px; } to { left: 105vw; } }
-    /* the three rescue vehicles pass by now and then, so their sirens can be heard going past */
-    .veh.police { animation: pass 26s linear infinite; }
-    .veh.ambulance { animation: pass 32s linear infinite; animation-delay: -14s; }
-    .veh.fire { animation: passback 38s linear infinite; animation-delay: -6s; transform: scaleX(-1); }
-    @keyframes pass { 0% { left: -80px; } 34% { left: 105vw; } 100% { left: 105vw; } }
-    @keyframes passback { 0% { left: 105vw; } 34% { left: -80px; } 100% { left: -80px; } }
-    .veh.police { animation: pass 26s linear infinite, policelight 0.5s linear infinite alternate; }
-    @keyframes policelight { from { filter: drop-shadow(0 0 10px #ff3b30); } to { filter: drop-shadow(0 0 10px #3d9bff); } }
-    .heli { position: fixed; top: 17vh; font-size: 56px; z-index: 3; animation: fly 20s linear infinite; cursor: pointer; }
-    .heli span { position: absolute; left: 22px; top: 48px; font-size: 22px; animation: dangle 1s ease-in-out infinite alternate; transform-origin: top; }
-    @keyframes fly { from { left: -100px; } to { left: 105vw; } }
-    @keyframes dangle { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
-    .wave { position: fixed; bottom: 0; left: -10%; width: 120%; height: 40px; z-index: 4; background: repeating-radial-gradient(circle at 20px 40px, #3d86bd 0 18px, transparent 19px 38px); opacity: 0; animation: flood 16s ease-in-out infinite; pointer-events: none; }
-    @keyframes flood { 0%, 55% { opacity: 0; transform: translate(-30px, 40px); } 65% { opacity: 0.9; transform: translate(0, -10px); } 80% { opacity: 0.9; transform: translate(30px, -6px); } 95%, 100% { opacity: 0; transform: translate(60px, 40px); } }
-
-    /* ---------- Dispatch radio terminal ---------- */
-    .cad { position: fixed; left: 16px; top: 46px; width: 300px; z-index: 7; border-radius: 12px; background: #0e1a14; color: #6dff9a; font: 12px/16px ui-monospace, Menlo, monospace; box-shadow: 0 10px 30px rgb(0 0 0 / 0.4); overflow: hidden; opacity: 0; transform: translateX(-30px); transition: 0.6s; }
-    .cad.on { opacity: 1; transform: none; }
-    .cad header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #14291f; color: #9fe8b6; font-weight: 700; letter-spacing: 1px; }
-    .cad header i { color: #ff5a4d; font-style: normal; animation: blink 1s infinite; }
-    .cad pre { min-height: 98px; padding: 8px 10px; white-space: pre-wrap; }
-    .cad pre::after { content: "▍"; animation: blink 0.8s infinite; }
-    .bars { display: flex; gap: 2px; align-items: flex-end; height: 14px; }
-    .bars u { width: 3px; height: 3px; background: #6dff9a; }
-    .cad.talk .bars u { animation: level 0.25s infinite alternate; }
-    .cad.talk .bars u:nth-child(2) { animation-delay: -0.1s; } .cad.talk .bars u:nth-child(3) { animation-delay: -0.17s; } .cad.talk .bars u:nth-child(4) { animation-delay: -0.05s; }
-    @keyframes level { to { height: 14px; } }
-
-    /* ---------- The card ---------- */
-    main { position: fixed; inset: 32px 0 0 0; display: grid; place-items: center; z-index: 6; padding-bottom: 70px; pointer-events: none; }
-    .card { pointer-events: auto; width: min(500px, 92%); border-radius: 24px; background: rgb(255 255 255 / 0.95); box-shadow: 0 20px 60px rgb(60 45 25 / 0.45); text-align: center; overflow: hidden; animation: rise 0.9s ease-out; }
-    .call { padding: 7px; background: #c2342f; color: #fff; font-weight: 800; letter-spacing: 3px; font-size: 11px; animation: callflash 1s infinite alternate; }
-    @keyframes callflash { to { background: #8f1d24; } }
-    .inner { padding: 14px 30px 22px; }
-    .logo { width: 74px; height: 80px; margin: 0 auto; filter: drop-shadow(0 0 0 #ff3b30); animation: glow 1.1s infinite alternate; }
-    @keyframes glow { to { filter: drop-shadow(0 0 14px #ff3b30); transform: scale(1.06); } }
-    h1 { font-size: 46px; line-height: 50px; letter-spacing: -1px; display: flex; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
-    h1 span { display: inline-block; animation: hop 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * 0.08s); }
-    h1 span.gap { width: 14px; }
-    @keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-9px) rotate(-3deg); color: #c2342f; } }
-    .sub { margin-top: 2px; color: #8a7a68; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; }
-    .crew { display: flex; gap: 8px; justify-content: center; margin: 16px 0 12px; }
-    .crew div { flex: 1; padding: 8px 4px; border-radius: 14px; background: #f6f1e8; transition: transform 0.2s, background 0.2s; cursor: pointer; }
-    .crew div:hover { transform: translateY(-6px) rotate(-2deg); background: #fde5e6; }
-    .crew b { display: block; font-size: 30px; line-height: 34px; }
-    .crew small { display: block; font-size: 11px; line-height: 14px; color: #6b5d4f; }
-    .how { list-style: none; display: grid; gap: 6px; margin-bottom: 16px; text-align: left; }
-    .how li { display: flex; gap: 10px; align-items: center; padding: 7px 11px; border-radius: 12px; background: #f6f1e8; font-size: 13px; line-height: 16px; }
-    .how b { flex: none; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: #d6403a; color: #fff; display: grid; place-items: center; font-size: 12px; }
-    .how b.d { background: #3b2d1d; font-size: 10px; }
-    .go { display: inline-block; padding: 14px 42px; border: 0; border-radius: 999px; background: #d6403a; color: #fff; font: 800 18px system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 0 #9f2b27, 0 12px 24px rgb(214 64 58 / 0.4); animation: beat 1.4s ease-in-out infinite; transition: transform 0.1s; }
-    .go:hover { background: #e24a43; }
-    .go:active { transform: translateY(5px); box-shadow: 0 1px 0 #9f2b27; }
-    .best { margin-top: 14px; color: #8a7a68; font-size: 12px; }
-    @keyframes rise { from { opacity: 0; transform: translateY(30px) scale(0.96); } }
-    @keyframes beat { 50% { transform: scale(1.05); } }
-
-    .mute { position: fixed; top: 40px; right: 12px; z-index: 8; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 3px 10px rgb(0 0 0 / 0.25); }
-    .mute:hover { transform: scale(1.1); }
-
-    /* ---------- Tap to enter (this also lets the browser play sound) ---------- */
-    .gate { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1d2a52, #070e24); color: #fff; text-align: center; transition: opacity 0.9s, visibility 0.9s; }
-    .gate.gone { opacity: 0; visibility: hidden; }
-    .gate .big { font-size: 90px; line-height: 96px; animation: flash 0.9s infinite alternate; }
-    @keyframes flash { from { filter: drop-shadow(0 0 0 #ff3b30); transform: scale(1); } to { filter: drop-shadow(0 0 26px #ff3b30); transform: scale(1.12); } }
-    .gate h2 { margin-top: 10px; font-size: 40px; line-height: 52px; letter-spacing: 4px; }
-    .gate p { margin: 10px 0 26px; color: #9fb3e6; letter-spacing: 3px; font-size: 12px; text-transform: uppercase; }
-    .gate button { padding: 14px 36px; border: 0; border-radius: 999px; background: #d6403a; color: #fff; font: 800 17px system-ui, sans-serif; cursor: pointer; animation: beat 1.4s infinite; }
-    .gate a { display: block; margin-top: 16px; color: #8da2d8; font-size: 12px; cursor: pointer; text-decoration: underline; }
-
-    /* ---------- Siren wipe when the game starts ---------- */
-    .wipe { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0; display: grid; place-items: center; color: #fff; font: 900 64px system-ui, sans-serif; letter-spacing: 6px; text-shadow: 0 4px 20px rgb(0 0 0 / 0.5); }
-    .wipe.on { animation: sirenwipe 1s steps(1) forwards; opacity: 1; }
-    @keyframes sirenwipe { 0% { background: #d6403a; } 25% { background: #2f6fb0; } 50% { background: #d6403a; } 75% { background: #2f6fb0; } 100% { background: #d6403a; } }
-    @media (max-width: 900px) { .cad { display: none; } }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #070b18; }
+    #view { position: fixed; inset: 0; cursor: default; }
+    /* Dark film over the city, so the title is easy to read. */
+    .shade { position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse 60% 45% at center, rgba(7,11,24,.72) 0%, rgba(7,11,24,.2) 100%),
+                  radial-gradient(ellipse at center, rgba(7,11,24,0) 40%, rgba(7,11,24,.7) 100%),
+                  linear-gradient(to bottom, rgba(7,11,24,.55), rgba(7,11,24,0) 35%, rgba(7,11,24,0) 60%, rgba(7,11,24,.8)); }
+    /* Red and blue light that slowly sweeps the screen, like a police car just out of sight. */
+    /* The city's own labels are for the game, not the first page. */
+    #view > div:not(:has(canvas)), #view .sign, #view .tag { display: none !important; }
+    .lights { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .5;
+      background: radial-gradient(circle at 0% 100%, rgba(255,40,40,.55), transparent 38%),
+                  radial-gradient(circle at 100% 100%, rgba(50,110,255,.55), transparent 38%);
+      animation: flash 1.6s steps(1) infinite; }
+    @keyframes flash { 0% { opacity: .55 } 25% { opacity: .1 } 50% { opacity: .55 } 75% { opacity: .1 } }
+    .hero { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: #fff;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; pointer-events: none; }
+    .hero > div { pointer-events: auto; padding: 0 24px; }
+    .kicker { letter-spacing: .5em; font-size: 12px; color: #ff8a80; text-transform: uppercase; margin-bottom: 14px;
+      animation: rise .9s .2s both; }
+    h1 { margin: 0; font-size: clamp(48px, 9vw, 108px); font-weight: 900; letter-spacing: .04em; line-height: 1;
+      text-shadow: 0 6px 40px rgba(0,0,0,.7); animation: rise .9s .4s both; }
+    h1 b { color: #ff4d4d; }
+    .line { margin: 18px 0 38px; font-size: clamp(15px, 2vw, 20px); color: #cfd8ff; opacity: .9;
+      animation: rise .9s .7s both; }
+    .go { font: inherit; font-weight: 800; font-size: 19px; letter-spacing: .08em; color: #fff; cursor: pointer;
+      padding: 17px 46px; border: 0; border-radius: 999px; background: #e63946;
+      box-shadow: 0 0 0 0 rgba(230,57,70,.6), 0 12px 36px rgba(230,57,70,.45);
+      animation: rise .9s 1s both, pulse 2s 2s infinite; transition: transform .15s; }
+    .go:hover { transform: scale(1.06); }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 22px rgba(230,57,70,0), 0 12px 36px rgba(230,57,70,.45) } 100% { box-shadow: 0 0 0 0 rgba(230,57,70,0), 0 12px 36px rgba(230,57,70,.45) } }
+    .best { margin-top: 22px; font-size: 13px; color: #9fb0e8; min-height: 18px; animation: rise .9s 1.2s both; }
+    .mute { position: fixed; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+      background: rgba(255,255,255,.14); color: #fff; font-size: 18px; backdrop-filter: blur(6px); }
+    /* Tap-to-enter gate (browsers need one click before they allow sound) */
+    .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center; color: #fff;
+      font-family: system-ui, sans-serif; background: radial-gradient(circle, #1b2748, #070b18); transition: opacity .6s; }
+    .gate.hide { opacity: 0; pointer-events: none; }
+    .gate .big { font-size: 64px; animation: spin 1.4s linear infinite; filter: drop-shadow(0 0 20px #f33); }
+    @keyframes spin { 50% { transform: scale(1.15) } }
+    .gate h2 { margin: 12px 0 6px; font-size: 40px; letter-spacing: .12em; }
+    .gate p { margin: 0 0 26px; letter-spacing: .3em; font-size: 12px; color: #9fb0e8; text-transform: uppercase; }
+    .gate button { font: inherit; font-weight: 700; font-size: 17px; color: #fff; background: #e63946; border: 0; border-radius: 999px; padding: 14px 36px; cursor: pointer; }
+    .gate a { display: block; margin-top: 16px; font-size: 13px; color: #9fb0e8; cursor: pointer; text-decoration: underline; }
+    .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
+      background: linear-gradient(90deg, #d00 0 50%, #06f 50% 100%); }
+    .wipe.on { animation: wipe 1.2s ease-in forwards; }
+    @keyframes wipe { 0% { opacity: 0 } 30% { opacity: .85 } 100% { opacity: 1 } }
   </style>
 </head>
 <body>
-  <div class="night" id="night"></div>
-  <div class="sun">☀️</div>
-  <div class="cloud" style="top: 9vh; animation-duration: 70s">☁️</div>
-  <div class="cloud" style="top: 26vh; animation-duration: 95s; animation-delay: -40s; font-size: 40px">☁️</div>
-  <div class="beams"><div class="beam b1"></div><div class="beam b2"></div></div>
+  <div id="view"></div>
+  <div class="shade"></div>
+  <div class="lights"></div>
 
-  <div class="ticker"><div id="ticker"></div></div>
-
-  <div class="far" id="far"></div>
-  <div class="skyline" id="skyline"></div>
-  <div class="heli" id="heli">🚁<span>🧑‍🚒</span></div>
-  <div class="road"></div>
-  <div class="wave"></div>
-  <div class="veh car" style="animation-duration: 15s; animation-delay: -3s">🚗</div>
-  <div class="veh car" style="animation-duration: 19s; animation-delay: -11s; transform: scaleX(-1)">🚕</div>
-  <div class="veh police" id="police">🚓</div>
-  <div class="veh ambulance" id="ambulance">🚑</div>
-  <div class="veh fire" id="firetruck">🚒</div>
-
-  <aside class="cad" id="cad">
-    <header><span>📻 DISPATCH RADIO</span><span class="bars"><u></u><u></u><u></u><u></u></span><i>● REC</i></header>
-    <pre id="cadtext"></pre>
-  </aside>
-
-  <main>
-    <div class="card">
-      <div class="call">📞 INCOMING CALL · MAYOR'S OFFICE</div>
-      <div class="inner">
-        <svg class="logo" viewBox="0 0 80 88" aria-hidden="true">
-          <path d="M40 3 L74 15 V44 C74 64 58 78 40 85 C22 78 6 64 6 44 V15 Z" fill="#d6403a" stroke="#8f1d24" stroke-width="3"/>
-          <path d="M40 12 L66 21 V44 C66 59 54 70 40 76 C26 70 14 59 14 44 V21 Z" fill="#fff"/>
-          <path d="M34 28 h12 v12 h12 v12 h-12 v12 h-12 v-12 h-12 v-12 h12 z" fill="#d6403a"/>
-        </svg>
-        <h1 id="title" aria-label="Survival City"></h1>
-        <p class="sub">Disaster Response Center</p>
-
-        <div class="crew">
-          <div data-sound="police"><b>🚓</b><small>Police<br>clears the street</small></div>
-          <div data-sound="ambulance"><b>🚑</b><small>Ambulance<br>saves the hurt</small></div>
-          <div data-sound="horn"><b>🚒</b><small>Fire Truck<br>goes inside</small></div>
-        </div>
-
-        <ul class="how">
-          <li><b>1</b><span>Fires, floods and earthquakes hit. Press the flashing building to send help.</span></li>
-          <li><b class="d">D1–D6</b><span>Every district has a sign. The neediest one is helped first.</span></li>
-          <li><b>3</b><span>Save everyone before night. Too late? You lose a ❤️. No hearts left: game over!</span></li>
-        </ul>
-
-        <button class="go" id="go" type="button">▶ Start the day</button>
-        <p class="best" id="best">Psst! Press the fire 🔥, the shaking building and the vehicles 🚓</p>
-      </div>
+  <div class="hero">
+    <div>
+      <div class="kicker">Disaster Response Center</div>
+      <h1>SURVIVAL <b>CITY</b></h1>
+      <p class="line">Fires. Floods. Earthquakes. Save everyone before night.</p>
+      <button class="go" id="go" type="button">START THE DAY</button>
+      <div class="best" id="best"></div>
     </div>
-  </main>
+  </div>
 
   <button class="mute" id="mute" type="button" aria-label="Sound on or off">🔊</button>
 
@@ -209,479 +92,100 @@
       <a id="quiet">or enter without sound</a>
     </div>
   </div>
-  <div class="wipe" id="wipe">🚨 GO! 🚨</div>
+  <div class="wipe" id="wipe"></div>
 
-  <script>
+  <script type="module">
+    import { createCity } from "./js/city.js";
     const $ = (id) => document.getElementById(id);
-    let seed = 11;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+    // The real 3D city at night, turning slowly behind the title.
+    const city = createCity($("view"), { canHelp: () => false, onBuildingClick: () => {} });
+    city.setDay(0.88);
+    city.attract(true);
+
+    const best = Number(localStorage.getItem("survival-city-best") || 0);
+    $("best").textContent = best ? `Your best: ${best} points` : "";
+
+    // ---- Sound: calm night city, with a siren far away now and then ----
     const KEY = "survival-city-muted";
-
-    /* ================= Pictures ================= */
-    [..."Survival City"].forEach((letter, i) => {
-      const span = document.createElement("span");
-      span.textContent = letter === " " ? "" : letter;
-      if (letter === " ") span.className = "gap";
-      span.style.setProperty("--i", i);
-      $("title").append(span);
-    });
-    for (let i = 0; i < 80; i++) {
-      const star = document.createElement("i");
-      Object.assign(star.style, { left: rand() * 100 + "%", top: rand() * 55 + "%", animationDelay: rand() * 2 + "s" });
-      $("night").append(star);
-    }
-    const alerts = ["Fire in D3", "Flood in D4", "Earthquake in D1", "Fire in D6", "Flood in D3", "Earthquake in D5"];
-    $("ticker").textContent = alerts.map((text) => `🚨 ALERT: ${text}`).join("      ") + "      🚨 THE CITY NEEDS YOU!";
-
-    const colours = ["#7a6652", "#6d5a49", "#85705a", "#5f4f40", "#8a6f66"];
-    function build(parent, minHeight, spread, widthBase) {
-      const list = [];
-      for (let x = -10; x < innerWidth; ) {
-        const width = widthBase + rand() * 60;
-        const block = document.createElement("div");
-        block.className = "b";
-        Object.assign(block.style, { left: x + "px", width: width + "px", height: minHeight + rand() * spread + "px", backgroundColor: colours[Math.floor(rand() * 5)] });
-        parent.append(block);
-        list.push(block);
-        x += width + 4;
-      }
-      return list;
-    }
-    build($("far"), 120, 230, 60);
-    const blocks = build($("skyline"), 70, 190, 44);
-    const fire = blocks[Math.floor(blocks.length * 0.2)];
-    const quake = blocks[Math.floor(blocks.length * 0.78)];
-    quake.classList.add("quake");
-    fire.classList.add("fire");
-    const mast = document.createElement("div");
-    mast.className = "tower";
-    blocks[Math.floor(blocks.length * 0.55)].append(mast);
-    const flames = document.createElement("div");
-    flames.className = "flames";
-    flames.textContent = "🔥🔥";
-    fire.append(flames);
-    for (let i = 0; i < 3; i++) {
-      const puff = document.createElement("div");
-      puff.className = "puff";
-      puff.textContent = "💨";
-      puff.style.cssText = `left: 40%; top: -40px; animation-delay: ${i * 0.9}s`;
-      fire.append(puff);
-    }
-    const tip = document.createElement("div");
-    tip.className = "tip";
-    tip.textContent = "Press me!";
-    tip.style.cssText = "left: 50%; top: -68px; translate: -50% 0";
-    fire.append(tip);
-
-    const best = Number(localStorage.getItem("survival-city-best")) || 0;
-    if (best) $("best").textContent = `🏆 Best score: ${best} points. Can you beat it?`;
-
-    /* ================= Sound: everything is made in the browser ================= */
-    const A = { ctx: null, out: null, muted: localStorage.getItem(KEY) === "1", on: false, fire: 1 };
-    const now = () => A.ctx.currentTime;
-    const noises = {};
-
-    // White noise is hiss, brown noise is a deep rumble (like distant traffic or an earthquake).
-    function noiseBuffer(kind) {
-      if (noises[kind]) return noises[kind];
-      const c = A.ctx;
-      const buffer = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
-      const data = buffer.getChannelData(0);
+    const A = { ctx: null, out: null, muted: localStorage.getItem(KEY) === "1", on: false };
+    const noiseBuffer = () => {
+      const c = A.ctx, b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0);
       let last = 0;
-      for (let i = 0; i < data.length; i++) {
-        const white = Math.random() * 2 - 1;
-        last = (last + 0.02 * white) / 1.02;
-        data[i] = kind === "brown" ? last * 3.5 : white;
-      }
-      return (noises[kind] = buffer);
-    }
-    function loop(kind, filterType, frequency, volume, q = 1) {
-      const c = A.ctx;
-      const source = c.createBufferSource();
-      source.buffer = noiseBuffer(kind);
-      source.loop = true;
-      const filter = c.createBiquadFilter();
-      filter.type = filterType;
-      filter.frequency.value = frequency;
-      filter.Q.value = q;
-      const gain = c.createGain();
-      gain.gain.value = volume;
-      source.connect(filter).connect(gain).connect(A.out);
-      source.start();
-      return gain;
-    }
-    // A short burst of noise that fades out (splash, pop, squelch, rumble ...).
-    function burst({ kind = "white", filterType = "bandpass", from = 2000, to = from, seconds = 0.3, volume = 0.3, delay = 0, pan = 0, q = 1 }) {
-      const c = A.ctx;
-      const source = c.createBufferSource();
-      source.buffer = noiseBuffer(kind);
-      source.loopStart = 0;
-      const filter = c.createBiquadFilter();
-      filter.type = filterType;
-      filter.Q.value = q;
-      const at = now() + delay;
-      filter.frequency.setValueAtTime(from, at);
-      filter.frequency.exponentialRampToValueAtTime(to, at + seconds);
-      const gain = c.createGain();
-      gain.gain.setValueAtTime(volume, at);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-      const panner = new StereoPannerNode(c, { pan });
-      source.connect(filter).connect(gain).connect(panner).connect(A.out);
-      source.start(at, Math.random() * Math.max(0, 3.8 - seconds), seconds + 0.05);
-    }
-    function tone(type, frequency, seconds, volume, { delay = 0, lowpass = 3000, pan = 0 } = {}) {
-      const c = A.ctx;
-      const osc = c.createOscillator();
-      osc.type = type;
-      osc.frequency.value = frequency;
-      const filter = c.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = lowpass;
-      const gain = c.createGain();
-      const at = now() + delay;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(volume, at + 0.04);
-      gain.gain.setValueAtTime(volume, at + seconds - 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-      osc.connect(filter).connect(gain).connect(new StereoPannerNode(c, { pan })).connect(A.out);
-      osc.start(at);
-      osc.stop(at + seconds + 0.05);
-    }
-
-    // A siren voice: a sawtooth whose pitch is swept up and down by a slow wave, like a real "wail".
-    function sirenVoice({ low, high, rate, shape = "triangle", volume = 0, lowpass = 2400 }) {
-      const c = A.ctx;
-      const osc = c.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.value = (low + high) / 2;
-      const sweep = c.createOscillator();
-      sweep.type = shape;
-      sweep.frequency.value = rate;
-      const depth = c.createGain();
-      depth.gain.value = (high - low) / 2;
+      for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+      return b;
+    };
+    // A siren: a sawtooth swept up and down by a slow wave. Quiet and panned when it is "far away".
+    const siren = ({ low, high, rate, seconds, volume, pan = 0 }) => {
+      const c = A.ctx, t = c.currentTime;
+      const osc = c.createOscillator(), sweep = c.createOscillator(), depth = c.createGain();
+      osc.type = "sawtooth"; osc.frequency.value = (low + high) / 2;
+      sweep.type = "triangle"; sweep.frequency.value = rate; depth.gain.value = (high - low) / 2;
       sweep.connect(depth).connect(osc.frequency);
-      const filter = c.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = lowpass;
+      const filter = c.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 1800;
       const gain = c.createGain();
-      gain.gain.value = volume;
-      const panner = new StereoPannerNode(c, { pan: 0 });
-      osc.connect(filter).connect(gain).connect(panner).connect(A.out);
-      osc.start();
-      sweep.start();
-      return { osc, gain, panner, stop: () => { osc.stop(); sweep.stop(); } };
-    }
-
-    // The siren follows its car across the screen: louder near the middle, panned left to right,
-    // higher in pitch while it comes closer and lower while it drives away (the Doppler effect).
-    const followers = [];
-    function follow(element, voice, strength) {
-      followers.push({ element, voice, strength, last: null });
-    }
-    function updateFollowers() {
-      for (const item of followers) {
-        const box = item.element.getBoundingClientRect();
-        const x = (box.left + box.width / 2) / innerWidth; // 0 left ... 1 right
-        const onScreen = x > -0.05 && x < 1.05;
-        const near = onScreen ? Math.max(0, 1 - Math.abs(x - 0.5) * 1.6) : 0;
-        const moving = item.last === null ? 0 : x - item.last;
-        item.last = x;
-        const toward = Math.sign(moving) === Math.sign(0.5 - x) ? 1 : -1; // coming closer or going away
-        const t = now();
-        item.voice.gain.gain.setTargetAtTime(item.strength * (0.15 + 0.85 * near) * (onScreen ? 1 : 0), t, 0.08);
-        item.voice.panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, (x - 0.5) * 2)), t, 0.08);
-        item.voice.osc.detune.setTargetAtTime(toward * 160 * near, t, 0.15);
-      }
-    }
-    // The helicopter rotor is a low "wub-wub-wub" that moves across the speakers with the helicopter.
-    let rotor = null;
-    function startRotor() {
-      const c = A.ctx;
-      const chop = c.createOscillator();
-      chop.frequency.value = 11;
-      chop.type = "sine";
-      const depth = c.createGain();
-      depth.gain.value = 0.5;
-      const body = c.createGain();
-      body.gain.value = 0.5;
-      chop.connect(depth).connect(body.gain);
-      const source = c.createBufferSource();
-      source.buffer = noiseBuffer("white");
-      source.loop = true;
-      const band = c.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.value = 230;
-      band.Q.value = 1.4;
-      const thump = c.createOscillator();
-      thump.frequency.value = 62;
-      const thumpGain = c.createGain();
-      thumpGain.gain.value = 0.55;
-      thump.connect(thumpGain).connect(body);
-      const whine = c.createOscillator();
-      whine.type = "sawtooth";
-      whine.frequency.value = 1150;
-      const whineFilter = c.createBiquadFilter();
-      whineFilter.type = "lowpass";
-      whineFilter.frequency.value = 1400;
-      const whineGain = c.createGain();
-      whineGain.gain.value = 0.012;
-      whine.connect(whineFilter).connect(whineGain);
-      const level = c.createGain();
-      level.gain.value = 0;
-      const panner = new StereoPannerNode(c, { pan: 0 });
-      source.connect(band).connect(body);
-      body.connect(level);
-      whineGain.connect(level);
-      level.connect(panner).connect(A.out);
-      [chop, thump, whine, source].forEach((node) => node.start());
-      rotor = { level, panner };
-    }
-    function updateRotor() {
-      if (!rotor) return;
-      const box = $("heli").getBoundingClientRect();
-      const x = (box.left + box.width / 2) / innerWidth;
-      const onScreen = x > -0.05 && x < 1.05;
-      rotor.panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, (x - 0.5) * 2)), now(), 0.1);
-      rotor.level.gain.setTargetAtTime(onScreen ? 0.55 * (0.5 + 0.5 * (1 - Math.abs(x - 0.5) * 2)) : 0, now(), 0.2);
-    }
-
-    // Fire crackle: lots of tiny random pops on top of a low roar. It only plays while the fire burns.
-    let fireBed = null;
-    function crackle() {
-      if (!A.on || A.muted) return;
-      const count = Math.round(A.fire * (2 + Math.random() * 4));
-      for (let i = 0; i < count; i++) {
-        burst({ from: 1800 + Math.random() * 4500, seconds: 0.012 + Math.random() * 0.03, volume: 0.1 + Math.random() * 0.35, delay: Math.random() * 0.1, pan: -0.7 + Math.random() * 0.2, q: 3 });
-      }
-      fireBed.gain.setTargetAtTime(A.fire * 0.16, now(), 0.3);
-    }
-
-    // Real horns and sirens
-    const horns = {
-      // Air horn of a fire truck: a chord of three low notes, two blasts.
-      horn: () => [0, 0.8].forEach((delay) => [349, 440, 523].forEach((f, i) => tone("sawtooth", f * (1 + i * 0.002), 0.65, 0.07, { delay, lowpass: 1800 }))),
-      // European ambulance: two notes, "nee-naw".
-      ambulance: () => [0, 0.55, 1.1, 1.65].forEach((delay, i) => {
-        tone("sawtooth", i % 2 ? 770 : 960, 0.5, 0.06, { delay, lowpass: 2600 });
-        tone("square", i % 2 ? 1540 : 1920, 0.5, 0.012, { delay, lowpass: 3000 });
-      }),
-      // Police wail then a quick yelp.
-      police: () => {
-        const voice = sirenVoice({ low: 650, high: 1350, rate: 0.4, volume: 0.0001 });
-        voice.gain.gain.setTargetAtTime(0.1, now(), 0.1);
-        voice.gain.gain.setTargetAtTime(0, now() + 2.2, 0.15);
-        setTimeout(voice.stop, 3500);
-        const yelp = sirenVoice({ low: 700, high: 1500, rate: 4, volume: 0 });
-        yelp.gain.gain.setTargetAtTime(0.09, now() + 2.4, 0.03);
-        yelp.gain.gain.setTargetAtTime(0, now() + 3.6, 0.1);
-        setTimeout(yelp.stop, 5000);
-      },
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + seconds * 0.4);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+      osc.connect(filter).connect(gain).connect(new StereoPannerNode(c, { pan })).connect(A.out);
+      [osc, sweep].forEach((n) => { n.start(t); n.stop(t + seconds + 0.1); });
     };
-    const sounds = {
-      ...horns,
-      // Walkie-talkie: a hiss burst and a little beep before and after the voice.
-      squelch: () => {
-        burst({ from: 2200, to: 1500, seconds: 0.18, volume: 0.28, q: 0.8 });
-        tone("sine", 1400, 0.07, 0.05, { delay: 0.17 });
-      },
-      // Water on a fire: a splash, then hissing steam.
-      splash: () => {
-        burst({ from: 4200, to: 900, seconds: 0.7, volume: 0.55, q: 0.7 });
-        for (let i = 0; i < 9; i++) burst({ from: 900 + Math.random() * 900, to: 400, seconds: 0.1, volume: 0.2, delay: 0.05 * i + Math.random() * 0.1, q: 4 }); // bubbles
-        burst({ filterType: "highpass", from: 5000, to: 5000, seconds: 1.5, volume: 0.22, delay: 0.25 }); // steam
-      },
-      // Ground shaking: a deep rumble with cracks and falling stones.
-      rumble: () => {
-        burst({ kind: "brown", filterType: "lowpass", from: 140, to: 50, seconds: 2.4, volume: 1.4 });
-        tone("sine", 38, 2.2, 0.35);
-        for (let i = 0; i < 12; i++) burst({ from: 700 + Math.random() * 2500, seconds: 0.05 + Math.random() * 0.1, volume: 0.25, delay: Math.random() * 2, pan: Math.random() * 2 - 1, q: 2 });
-      },
-      // Wave crashing
-      wave: () => {
-        burst({ kind: "brown", filterType: "lowpass", from: 900, to: 300, seconds: 2.2, volume: 1 });
-        burst({ filterType: "highpass", from: 3000, to: 3000, seconds: 2.4, volume: 0.15, delay: 0.3 });
-      },
-    };
-    const play = (name) => {
-      if (A.on && !A.muted && sounds[name]) sounds[name]();
-    };
-
-    // The dispatcher's voice comes from the browser's own text-to-speech.
-    const cad = $("cad");
-    function say(text) {
-      if (!A.on || A.muted || !("speechSynthesis" in window)) return;
-      sounds.squelch();
-      const speech = new SpeechSynthesisUtterance(text);
-      speech.rate = 1.05;
-      speech.pitch = 0.7;
-      speech.volume = 0.95;
-      const voice = speechSynthesis.getVoices().find((one) => /^en[-_](US|GB)/i.test(one.lang));
-      if (voice) speech.voice = voice;
-      speech.onstart = () => cad.classList.add("talk");
-      speech.onend = () => {
-        cad.classList.remove("talk");
-        if (!A.muted) sounds.squelch();
-      };
-      speechSynthesis.speak(speech);
-    }
-
-    // Everything that plays on its own: city hum, far-off horns and sirens, the helicopter, the fire.
-    function startWorld() {
-      const c = A.ctx;
-      loop("brown", "lowpass", 420, 0.5); // traffic
-      loop("white", "bandpass", 900, 0.012, 0.4); // air
-      fireBed = loop("brown", "bandpass", 260, 0, 0.8); // the roar of the fire
-      startRotor();
-      const police = sirenVoice({ low: 650, high: 1350, rate: 0.4 });
-      const ambulance = sirenVoice({ low: 770, high: 960, rate: 0.9, shape: "square", lowpass: 2200 });
-      follow($("police"), police, 0.11);
-      follow($("ambulance"), ambulance, 0.08);
-      // The fire truck blows its air horn as it goes past the middle.
-      let side = null;
-      setInterval(() => {
-        const box = $("firetruck").getBoundingClientRect();
-        const x = box.left / innerWidth;
-        const half = x < 0.5 ? "left" : "right";
-        if (side && half !== side && x > 0.05 && x < 0.95) play("horn");
-        side = half;
-      }, 120);
-      setInterval(crackle, 110);
-      (function scheduleHorn() {
-        setTimeout(() => {
-          if (A.on && !A.muted) {
-            const pan = Math.random() * 1.6 - 0.8;
-            [0, 0.28].forEach((delay) => tone("sawtooth", 420 + Math.random() * 60, 0.22, 0.035, { delay, lowpass: 700, pan }));
-          }
-          scheduleHorn();
-        }, 5000 + Math.random() * 8000);
-      })();
-      const frame = () => {
-        updateFollowers();
-        updateRotor();
-        requestAnimationFrame(frame);
-      };
-      frame();
-    }
-
-    function unlock() {
-      if (A.ctx) return;
-      A.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const startSound = () => {
+      if (A.on) return;
+      A.ctx = new AudioContext();
       A.out = A.ctx.createGain();
-      A.out.gain.value = A.muted ? 0 : 0.9;
+      A.out.gain.value = A.muted ? 0 : 1;
       A.out.connect(A.ctx.destination);
-      A.ctx.resume();
       A.on = true;
-      startWorld();
-    }
-    function setMuted(value) {
-      A.muted = value;
-      localStorage.setItem(KEY, value ? "1" : "0");
-      $("mute").textContent = value ? "🔇" : "🔊";
-      if (A.out) A.out.gain.setTargetAtTime(value ? 0 : 0.9, now(), 0.05);
-      if (value && "speechSynthesis" in window) speechSynthesis.cancel();
-    }
-    $("mute").textContent = A.muted ? "🔇" : "🔊";
-    $("mute").addEventListener("click", () => {
-      if (!A.ctx && A.muted) {
-        // Sound was never started (entered quietly): turning it on starts it now.
-        A.muted = false;
-        unlock();
-        setMuted(false);
-        return;
-      }
-      setMuted(!A.muted);
-      play("squelch");
-    });
+      // soft low rumble of the night city
+      const src = A.ctx.createBufferSource(); src.buffer = noiseBuffer(); src.loop = true;
+      const lp = A.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
+      const g = A.ctx.createGain(); g.gain.value = 0.16;
+      src.connect(lp).connect(g).connect(A.out); src.start();
+      // a far-off siren every so often, alternating police and ambulance
+      let n = 0;
+      (function far() {
+        setTimeout(() => {
+          if (!A.muted) {
+            const pan = Math.random() * 1.4 - 0.7;
+            n++ % 2 ? siren({ low: 760, high: 960, rate: 1.1, seconds: 5, volume: 0.022, pan })
+                    : siren({ low: 650, high: 1350, rate: 0.35, seconds: 6, volume: 0.02, pan });
+          }
+          far();
+        }, 7000 + Math.random() * 5000);
+      })();
+    };
+    const showMute = () => { $("mute").textContent = A.muted ? "🔇" : "🔊"; };
+    showMute();
+    $("mute").onclick = () => {
+      A.muted = !A.muted;
+      localStorage.setItem(KEY, A.muted ? "1" : "0");
+      if (!A.on && !A.muted) startSound();
+      if (A.out) A.out.gain.value = A.muted ? 0 : 1;
+      showMute();
+    };
+    const enter = (withSound) => {
+      $("gate").classList.add("hide");
+      if (withSound) { A.muted = false; localStorage.setItem(KEY, "0"); startSound(); showMute(); }
+      else { A.muted = true; showMute(); }
+    };
+    $("enter").onclick = () => enter(true);
+    $("quiet").onclick = () => enter(false);
 
-    /* ================= The dispatch terminal types out new calls ================= */
-    const calls = [
-      "03:41  FIRE  ·  D3\n4 trapped, smoke seen\nUnits: send fire truck",
-      "03:44  FLOOD  ·  D4\nNile waves over the wall\nUnits: boat + ambulance",
-      "03:47  QUAKE  ·  D1\nBuilding is leaning\nUnits: police first",
-      "03:52  FIRE  ·  D6\nShop on fire, crowd outside\nUnits: all teams",
-      "03:55  ALL CLEAR\nPeople saved: 12\nGood work, commander",
-    ];
-    let callIndex = 0;
-    function typeNext() {
-      const text = calls[callIndex++ % calls.length];
-      const screen = $("cadtext");
-      screen.textContent = "";
-      play("squelch");
-      let i = 0;
-      const timer = setInterval(() => {
-        screen.textContent = text.slice(0, ++i);
-        if (i >= text.length) {
-          clearInterval(timer);
-          setTimeout(typeNext, 3600);
-        }
-      }, 38);
-    }
-
-    /* ================= Things to press ================= */
-    let saved = 0;
-    fire.addEventListener("click", () => {
-      if (flames.classList.contains("out")) return;
-      flames.classList.add("out");
-      A.fire = 0; // the crackling stops with the fire
-      tip.remove();
-      saved++;
-      play("splash");
-      const pop = document.createElement("div");
-      pop.className = "pop";
-      pop.textContent = saved > 1 ? `💦 Saved! x${saved}` : "💦 Saved! +30";
-      const box = fire.getBoundingClientRect();
-      pop.style.cssText = `left: ${box.left + box.width / 2 - 40}px; top: ${box.top - 30}px`;
-      document.body.append(pop);
-      setTimeout(() => pop.remove(), 1400);
-      $("best").textContent = saved > 2 ? "Wow, a real firefighter! Now start the day 🚒" : "Nice! The city is safer already 💪";
-      setTimeout(() => {
-        flames.classList.remove("out");
-        A.fire = 1;
-      }, 6000);
-    });
-    quake.addEventListener("click", () => {
-      play("rumble");
-      document.body.classList.add("shake");
-      setTimeout(() => document.body.classList.remove("shake"), 1500);
-    });
-    document.querySelectorAll("[data-sound]").forEach((card) => card.addEventListener("click", () => play(card.dataset.sound)));
-    $("police").addEventListener("click", () => play("police"));
-    $("ambulance").addEventListener("click", () => play("ambulance"));
-    $("firetruck").addEventListener("click", () => play("horn"));
-    $("heli").addEventListener("click", () => say("Air unit here. All quiet from above."));
-    $("cad").addEventListener("click", () => say("Dispatch. Fire, flood and earthquake reports are coming in."));
-
-    /* ================= Enter, then start ================= */
-    function enter(withSound) {
-      if (withSound) unlock();
-      else A.muted = true;
-      $("mute").textContent = A.muted ? "🔇" : "🔊";
-      $("gate").classList.add("gone");
-      setTimeout(() => $("cad").classList.add("on"), 700);
-      setTimeout(typeNext, 1200);
-      if (withSound) {
-        setTimeout(() => say("Dispatch online. Welcome, commander. The city needs you."), 900);
-      }
-    }
-    $("enter").addEventListener("click", () => enter(true));
-    $("quiet").addEventListener("click", () => enter(false));
-
-    let starting = false;
-    function start() {
-      if (starting || !$("gate").classList.contains("gone")) return;
-      starting = true;
+    // ---- Start: sirens, red and blue wipe, then the game ----
+    let going = false;
+    const go = () => {
+      if (going) return;
+      going = true;
       $("wipe").classList.add("on");
-      if (A.on) {
-        if ("speechSynthesis" in window) speechSynthesis.cancel();
-        play("police");
-        setTimeout(() => say("All units, move out!"), 300);
+      if (A.on && !A.muted) {
+        siren({ low: 650, high: 1350, rate: 0.9, seconds: 1.6, volume: 0.12, pan: -0.4 });
+        siren({ low: 700, high: 1500, rate: 3, seconds: 1.4, volume: 0.08, pan: 0.4 });
       }
-      setTimeout(() => (location.href = "index.html?play"), 1700);
-    }
-    $("go").addEventListener("click", start);
-    addEventListener("keydown", (event) => {
-      if (event.key === "Enter") ($("gate").classList.contains("gone") ? start : () => enter(true))();
-    });
+      setTimeout(() => (location.href = "index.html?play"), 1300);
+    };
+    $("go").onclick = go;
+    addEventListener("keydown", (e) => { if (e.key === "Enter" && $("gate").classList.contains("hide")) go(); });
   </script>
 </body>
 </html>
