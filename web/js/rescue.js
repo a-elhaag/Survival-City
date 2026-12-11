@@ -31,6 +31,15 @@ function makeBarrier() {
   return group;
 }
 
+// A small orange traffic cone with a white stripe.
+function makeCone() {
+  const group = new THREE.Group();
+  box(group, "#3b3f45", 0.5, 0.06, 0.5, 0, 0.03, 0);
+  add(group, new THREE.ConeGeometry(0.2, 0.7, 10), "#ff7a1a", 0, 0.4, 0);
+  add(group, new THREE.CylinderGeometry(0.12, 0.14, 0.1, 10), "#ffffff", 0, 0.4, 0);
+  return group;
+}
+
 export function createRescue(scene) {
   const jobs = new Set();
   const actors = new Set();

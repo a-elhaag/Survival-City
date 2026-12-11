@@ -9,6 +9,7 @@ export const PLACES = [
   [-42, -29, 5, 19], // mosque
   [29, 42, 6, 28], // park
   [-43, 43, -43, -36], // river
+  [-43, 43, 29.5, 44], // Nile waterfront
 ];
 export const HOSPITAL_X = 35.5; // where an ambulance stops on the main road
 
@@ -145,12 +146,53 @@ function river(scene) {
   }
 }
 
+// The Nile along the front of the city: a corniche road, a promenade with a low sea wall, palms and sailboats.
+function nile(scene) {
+  const boats = [];
+  box(scene, "#6a6d73", 86, 0.04, 3.4, 0, 0.03, 33.5); // corniche road
+  for (let x = -40; x <= 40; x += 4) box(scene, "#f4f1e6", 1.4, 0.04, 0.16, x, 0.07, 33.5);
+  box(scene, "#cbc6bb", 86, 0.12, 2.7, 0, 0.06, 36.55); // promenade
+  box(scene, "#cbc6bb", 86, 0.12, 3.6, 0, 0.06, 30); // pavement in front of the houses
+  const sea = box(scene, "#3d86bd", 86, 0.1, 5, 0, 0.05, 40.7);
+  sea.castShadow = false;
+  box(scene, "#b9ae93", 86, 0.5, 0.45, 0, 0.25, 38.1); // sea wall
+  for (let x = -40; x <= 40; x += 8) {
+    const trunk = add(scene, new THREE.CylinderGeometry(0.1, 0.16, 2.6, 6), "#8a6a45", x, 1.3, 36.4);
+    trunk.rotation.z = 0.08;
+    for (let leaf = 0; leaf < 6; leaf++) {
+      const frond = add(scene, new THREE.ConeGeometry(0.22, 1.7, 4), "#4f8f4a", x, 2.7, 36.4);
+      frond.rotation.set(1.2 * Math.cos(leaf), 0, 1.2 * Math.sin(leaf));
+      frond.position.x += Math.sin(leaf) * 0.7;
+      frond.position.z += Math.cos(leaf) * 0.7;
+    }
+    box(scene, "#8a5a36", 1.6, 0.15, 0.5, x + 4, 0.45, 36.7); // bench
+    box(scene, "#8a5a36", 1.6, 0.5, 0.1, x + 4, 0.75, 36.95);
+  }
+  // Sailboats (feluccas) drifting along the river.
+  for (let i = 0; i < 3; i++) {
+    const boat = new THREE.Group();
+    box(boat, "#f2efe6", 2.6, 0.35, 0.9, 0, 0.25, 0);
+    box(boat, "#8a5a36", 0.08, 2.2, 0.08, 0, 1.4, 0);
+    const sail = add(boat, new THREE.ConeGeometry(0.9, 2.2, 3), "#fffaf0", 0.3, 1.5, 0);
+    sail.rotation.z = -0.25;
+    boat.position.set(-30 + i * 26, 0, 40.4 + (i % 2) * 1.5);
+    scene.add(boat);
+    boats.push({ boat, speed: 0.5 + i * 0.15 });
+  }
+  return (time) => boats.forEach(({ boat, speed }, i) => {
+    boat.position.x = ((time * speed + i * 26 + 43) % 86) - 43;
+    boat.position.y = Math.sin(time * 1.6 + i) * 0.05;
+    boat.rotation.z = Math.sin(time * 1.3 + i) * 0.04;
+  });
+}
+
 export function addPlaces(scene) {
   hospital(scene);
   school(scene);
   mosque(scene);
   park(scene);
   river(scene);
+  const drift = nile(scene);
   // Cars parked by the hospital and the school.
   [["#e8e6df", 31, -12.5], ["#4f86c6", 33.5, -12.5], ["#b9473f", -41, -5.8], ["#5f9a78", -30.2, -5.8]].forEach(
     ([paint, x, z]) => {
@@ -160,6 +202,7 @@ export function addPlaces(scene) {
       scene.add(car);
     },
   );
+  return { update: drift };
 }
 
 const SHOPS = [

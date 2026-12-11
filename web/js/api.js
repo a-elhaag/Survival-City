@@ -35,6 +35,8 @@ export const dayName = () =>
 export const units = () => state.teams * VEHICLES_PER_TEAM;
 export const stars = () => STAR_SCORES.filter((score) => state.score >= score).length;
 
+const WATERFRONT = ["D3", "D4"]; // the districts facing the Nile
+
 // 0 at the start of the game, 1 at the end.
 const pressure = () => 1 - state.time / GAME_TIME;
 
@@ -42,10 +44,18 @@ function spawn() {
   const calm = DISTRICTS.filter((id) => !state.incidents.some((item) => item.district === id));
   if (!calm.length || state.incidents.length >= MAX_INCIDENTS) return;
   const total = 38 - 14 * pressure();
+  let type = ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)];
+  let district = calm[Math.floor(Math.random() * calm.length)];
+  // Floods only happen where the Nile can reach the houses.
+  if (type === "Flood" && !WATERFRONT.includes(district)) {
+    const shore = calm.filter((id) => WATERFRONT.includes(id));
+    if (shore.length) district = shore[Math.floor(Math.random() * shore.length)];
+    else type = "Fire";
+  }
   state.incidents.push({
     id: ++nextId,
-    district: calm[Math.floor(Math.random() * calm.length)],
-    type: ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)],
+    district,
+    type,
     total,
     left: total,
     assigned: false,
