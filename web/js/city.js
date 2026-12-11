@@ -5,6 +5,7 @@ import { createRescue } from "./rescue.js";
 import { makeBlock, decorate, addStreets } from "./scenery.js";
 import { createDanger } from "./danger.js";
 import { createStreetLife } from "./traffic.js";
+import { createStation, BAYS, INSIDE } from "./station.js";
 
 // Block bounds on the ground plane. +x runs down-right on screen, +z down-left.
 const DISTRICTS = {
@@ -13,7 +14,7 @@ const DISTRICTS = {
   D3: { x: [5, 27], z: [5, 28], cols: 4, rows: 4 },
   D4: { x: [-27, -5], z: [5, 28], cols: 4, rows: 4 },
   D5: { x: [-27, -5], z: [-11.5, -5], cols: 4, rows: 2 },
-  D6: { x: [5, 27], z: [-11.5, -5], cols: 4, rows: 2 },
+  D6: { x: [16, 27], z: [-11.5, -5], cols: 2, rows: 2 },
 };
 const BASE_COLORS = ["#cfd8e3", "#efe3cb", "#ddc29c", "#c9987f", "#b7c3bd", "#e6e1d8"];
 const KINDS = {
@@ -25,13 +26,14 @@ const ROOF = 0.3; // how far roofs are lightened towards white
 
 // The side of each district that faces the camera and has open ground to work on.
 // "start" leads from HQ to the line the vehicles park on, at "park" along that axis.
+const OUT = [[BAYS.ambulance, INSIDE], [BAYS.ambulance, -0.8]]; // out of the garage
 const FRONTS = {
-  D1: { face: "z", park: -13.5, start: [[2.4, 0], [2.4, -13.5]] },
-  D2: { face: "z", park: -13.5, start: [[-2.4, 0], [-2.4, -13.5]] },
-  D3: { face: "z", park: 33.5, start: [[2.4, 0], [2.4, 33.5]] },
-  D4: { face: "x", park: -0.8, start: [[-0.8, 0]] },
-  D5: { face: "z", park: -0.8, start: [[0, -0.8]] },
-  D6: { face: "z", park: -0.8, start: [[0, -0.8]] },
+  D1: { face: "z", park: -13.5, start: [...OUT, [2.4, -0.8], [2.4, -13.5]] },
+  D2: { face: "z", park: -13.5, start: [...OUT, [-2.4, -0.8], [-2.4, -13.5]] },
+  D3: { face: "z", park: 33.5, start: [...OUT, [2.4, -0.8], [2.4, 33.5]] },
+  D4: { face: "x", park: -0.8, start: [...OUT, [-0.8, -0.8]] },
+  D5: { face: "z", park: -0.8, start: OUT },
+  D6: { face: "z", park: -0.8, start: OUT },
 };
 
 // Where the door is, where the vehicles stop and the road they take there.
@@ -170,31 +172,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     districts[id] = { buildings, reachable, center, label, caption, meter, danger: null, incident: null };
   }
 
-  // HQ
-  const hq = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5, 1.8, 11, 32),
-    new THREE.MeshStandardMaterial({ color: "#2f6fd6", roughness: 0.25, metalness: 0.1 }),
-  );
-  hq.position.y = 5.5;
-  hq.castShadow = true;
-  scene.add(hq);
-  const cap = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), matte("#5ea8f5"));
-  cap.rotation.x = -Math.PI / 2;
-  cap.position.y = 11.01;
-  scene.add(cap);
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(3, 4, 48),
-    new THREE.MeshBasicMaterial({ color: "#8fbdf0", transparent: true, opacity: 0.55 }),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.1;
-  scene.add(ring);
-  const hqElement = document.createElement("div");
-  hqElement.className = "tag hq";
-  hqElement.textContent = "HQ";
-  const hqLabel = new CSS2DObject(hqElement);
-  hqLabel.position.set(0, 13.6, 0);
-  scene.add(hqLabel);
+  const station = createStation(scene);
 
   // A few lights are shared by all fires, so shaders are never rebuilt.
   const lights = Array.from({ length: 4 }, () => {
@@ -325,7 +303,6 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
   function seeThrough(blend) {
     const blocking = new Set();
-    let towerBlocks = false;
     const burning = dangers().map((danger) => danger.building.group);
     for (const item of [...rescuers.watched(), ...dangers().flatMap((danger) => danger.watched())]) {
       item.getWorldPosition(spot).y += 1.5;
@@ -333,12 +310,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
       raycaster.set(camera.position, direction.clone().normalize());
       raycaster.far = direction.length() - 1;
       for (const hit of raycaster.intersectObjects(groups, true)) blocking.add(hit.object.parent);
-      towerBlocks ||= raycaster.intersectObject(hq).length > 0;
     }
     raycaster.far = Infinity;
-    hq.material.opacity += ((towerBlocks ? 0.25 : 1) - hq.material.opacity) * blend;
-    setSeeThrough(hq.material);
-    cap.visible = !hq.material.transparent;
     for (const district of Object.values(districts)) {
       for (const { group, surfaces } of district.buildings) {
         const goal = blocking.has(group) && !burning.includes(group) ? 0.25 : 1;
@@ -397,13 +370,14 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
     rescuers.update(delta);
     const active = rescuers.watched();
+    const wheeled = active.filter((item) => item.userData.wheels).map((item) => item.position);
+    station.update(delta, time, wheeled, rescuers.focus().length > 0);
     const crowds = dangers().flatMap((danger) => danger.watched());
     streetLife.update(
       delta,
       dangers().filter((danger) => !danger.ending).map((danger) => danger.spot.door),
       [...active, ...crowds].map((item) => item.position),
-      // Only vehicles have wheels.
-      active.filter((item) => item.userData.wheels).map((item) => item.position),
+      wheeled,
     );
     follow(delta);
     seeThrough(blend);
