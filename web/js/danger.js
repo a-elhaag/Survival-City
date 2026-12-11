@@ -346,6 +346,7 @@ export function createDanger(scene, building, type, spot, light) {
     },
     setProgress: (value) => (progress = value),
     clearCrowd: () => crowd.forEach((one) => (one.goal = one.safe)),
+    crowdCleared: () => crowd.every((one) => !one.goal),
     douse: () => (dousing = true),
     collapse: () => (fallen = 0),
     cheer: () => {

@@ -10,6 +10,12 @@ const PAVEMENTS = [["x", 3.7], ["x", -3.7], ["z", 3.7], ["z", -3.7], ["x", -15.9
 const CYCLE = 14; // seconds for both roads to get a green light
 const SPEED = 5.5;
 
+// Do the segments a-b and c-d cross?
+const turn = (ax, az, bx, bz, cx, cz) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+const crosses = (a, b, [cx, cz, dx, dz]) =>
+  turn(a.x, a.z, b.x, b.z, cx, cz) * turn(a.x, a.z, b.x, b.z, dx, dz) < 0 &&
+  turn(cx, cz, dx, dz, a.x, a.z) * turn(cx, cz, dx, dz, b.x, b.z) < 0;
+
 const spotOn = (axis, lane, at, target) =>
   target.set(axis === "x" ? at : lane, 0, axis === "x" ? lane : at);
 // Models face +x, so turn them to face the way they travel.
@@ -28,6 +34,7 @@ export function createStreetLife(scene) {
       at: ((i * 29) % 72) - 36,
       way: i % 2 ? 1 : -1,
       pace: 1.2 + (i % 4) * 0.25,
+      held: 0,
     };
   });
 
@@ -52,9 +59,10 @@ export function createStreetLife(scene) {
 
   let time = 0;
   const point = new THREE.Vector3();
+  const after = new THREE.Vector3();
 
   // dangers: positions people run from. blockers: things cars must not drive into.
-  function update(delta, dangers, blockers, sirens) {
+  function update(delta, dangers, blockers, sirens, walls) {
     time += delta;
     const phase = (time % CYCLE) / CYCLE;
     const green = phase < 0.4 ? "x" : phase >= 0.5 && phase < 0.9 ? "z" : null;
@@ -70,6 +78,19 @@ export function createStreetLife(scene) {
       if (threat) {
         walker.way = walker.at >= threat[axis] ? 1 : -1;
         pace = 6.5;
+      }
+      // A barrier stops people on foot: they wait, then turn round.
+      spotOn(axis, lane, walker.at, point);
+      spotOn(axis, lane, walker.at + walker.way * Math.max(pace * delta, 0.4), after);
+      if (walls.some((wall) => crosses(point, after, wall))) {
+        pace = 0;
+        walker.held += delta;
+        if (!threat && walker.held > 1.5) {
+          walker.way = -walker.way;
+          walker.held = 0;
+        }
+      } else {
+        walker.held = 0;
       }
       walker.at += walker.way * pace * delta;
       if (Math.abs(walker.at) > END) {
