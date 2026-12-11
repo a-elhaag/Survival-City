@@ -15,84 +15,243 @@ function wake() {
 for (const name of ["pointerdown", "keydown"]) {
   addEventListener(name, () => {
     wake();
+    startWorld();
+    setWorld();
     runMusic();
   }, { capture: true });
 }
 
-// One tone that can glide from one pitch to another.
-function tone(from, to, seconds, { type = "sine", volume = 0.15, delay = 0 } = {}) {
+// ---- Building blocks: noise, tones, sirens. Everything goes through the master volume ----
+const noises = {};
+// White noise is hiss; brown noise is a deep rumble (like far-off traffic, thunder or an earthquake).
+function noiseBuffer(kind) {
+  if (noises[kind]) return noises[kind];
+  const c = wake();
+  const buffer = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < data.length; i++) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.02 * white) / 1.02;
+    data[i] = kind === "brown" ? last * 3.5 : white;
+  }
+  return (noises[kind] = buffer);
+}
+
+// Noise that keeps playing. Returns its volume knob.
+function loopNoise(kind, filterType, frequency, volume, q = 1) {
+  const c = wake();
+  const source = c.createBufferSource();
+  source.buffer = noiseBuffer(kind);
+  source.loop = true;
+  const filter = c.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.value = frequency;
+  filter.Q.value = q;
+  const gain = c.createGain();
+  gain.gain.value = volume;
+  source.connect(filter).connect(gain).connect(loudness());
+  source.start();
+  return gain;
+}
+
+// A short burst of noise that fades out: a splash, a pop, a crack, a rumble, a crowd.
+function burst({ kind = "white", filterType = "bandpass", from = 2000, to = from, seconds = 0.3, volume = 0.3, delay = 0, pan = 0, q = 1, swell = 0 }) {
+  const c = wake();
+  const source = c.createBufferSource();
+  source.buffer = noiseBuffer(kind);
+  const filter = c.createBiquadFilter();
+  filter.type = filterType;
+  filter.Q.value = q;
+  const at = c.currentTime + delay;
+  filter.frequency.setValueAtTime(from, at);
+  filter.frequency.exponentialRampToValueAtTime(to, at + seconds);
+  const gain = c.createGain();
+  if (swell) {
+    // a crowd: it grows, then fades
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + seconds * swell);
+  } else {
+    gain.gain.setValueAtTime(volume, at);
+  }
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+  source.connect(filter).connect(gain).connect(new StereoPannerNode(c, { pan })).connect(loudness());
+  source.start(at, Math.random() * Math.max(0, 3.8 - seconds), seconds + 0.05);
+}
+
+// A musical tone with a soft start and end. Slide it with `to`.
+function tone(type, frequency, seconds, volume, { delay = 0, lowpass = 3000, pan = 0, to = frequency, attack = 0.04 } = {}) {
   const c = wake();
   const osc = c.createOscillator();
-  const gain = c.createGain();
-  const at = c.currentTime + delay;
   osc.type = type;
-  osc.frequency.setValueAtTime(from, at);
-  osc.frequency.linearRampToValueAtTime(to, at + seconds);
+  const at = c.currentTime + delay;
+  osc.frequency.setValueAtTime(frequency, at);
+  if (to !== frequency) osc.frequency.linearRampToValueAtTime(to, at + seconds);
+  const filter = c.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = lowpass;
+  const gain = c.createGain();
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(volume, at + 0.03);
+  gain.gain.exponentialRampToValueAtTime(volume, at + attack);
+  gain.gain.setValueAtTime(volume, at + Math.max(attack, seconds - 0.1));
   gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-  osc.connect(gain).connect(c.destination);
+  osc.connect(filter).connect(gain).connect(new StereoPannerNode(c, { pan })).connect(loudness());
   osc.start(at);
   osc.stop(at + seconds + 0.05);
 }
 
-// A burst of noise that fades out: low for a rumble, high for water or crackling fire.
-function noise(seconds, frequency, volume = 0.3, delay = 0) {
+// A siren: a sawtooth whose pitch is swept up and down by a slow wave, like a real wail.
+function siren({ low = 650, high = 1350, rate = 0.4, seconds = 2.5, volume = 0.1, delay = 0, pan = 0 }) {
   const c = wake();
-  const buffer = c.createBuffer(1, Math.floor(c.sampleRate * seconds), c.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-  const source = c.createBufferSource();
+  const at = c.currentTime + delay;
+  const osc = c.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.value = (low + high) / 2;
+  const sweep = c.createOscillator();
+  sweep.type = "triangle";
+  sweep.frequency.value = rate;
+  const depth = c.createGain();
+  depth.gain.value = (high - low) / 2;
+  sweep.connect(depth).connect(osc.frequency);
   const filter = c.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 2400;
   const gain = c.createGain();
-  source.buffer = buffer;
-  filter.type = "bandpass";
-  filter.frequency.value = frequency;
-  gain.gain.value = volume;
-  source.connect(filter).connect(gain).connect(c.destination);
-  source.start(c.currentTime + delay);
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(volume, at + 0.25);
+  gain.gain.setValueAtTime(volume, at + seconds - 0.3);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+  osc.connect(filter).connect(gain).connect(new StereoPannerNode(c, { pan })).connect(loudness());
+  for (const node of [osc, sweep]) {
+    node.start(at);
+    node.stop(at + seconds + 0.05);
+  }
 }
 
-const siren = (volume = 0.09) =>
-  [0, 0.4].forEach((delay) => {
-    tone(650, 950, 0.4, { type: "sawtooth", volume, delay });
-    tone(950, 650, 0.4, { type: "sawtooth", volume, delay: delay + 0.4 });
-  });
+// Small crackles: lots of tiny pops, like wood burning.
+const crackles = (count, seconds, volume = 0.3) => {
+  for (let i = 0; i < count; i++) {
+    burst({ from: 1800 + Math.random() * 4500, seconds: 0.012 + Math.random() * 0.03, volume: volume * (0.3 + Math.random()), delay: Math.random() * seconds, pan: Math.random() * 1.2 - 0.6, q: 3 });
+  }
+};
 
 const SOUNDS = {
-  tick: () => tone(1200, 1500, 0.06, { type: "square", volume: 0.04 }),
-  ding: () => (tone(1000, 1000, 0.25, { volume: 0.12 }), tone(1500, 1500, 0.35, { volume: 0.08, delay: 0.08 })),
-  chime: () => [660, 880, 1320].forEach((note, i) => tone(note, note, 0.5, { type: "triangle", volume: 0.1, delay: i * 0.14 })),
-  // A disaster has a sound of its own, plus a short alarm.
+  tick: () => tone("square", 1300, 0.05, 0.04),
+  ding: () => (tone("sine", 1000, 0.25, 0.12), tone("sine", 1500, 0.35, 0.08, { delay: 0.08 })),
+  chime: () => [660, 880, 1320].forEach((frequency, i) => tone("triangle", frequency, 0.5, 0.1, { delay: i * 0.14 })),
+  // Walkie-talkie: a hiss burst and a little beep.
+  squelch: () => {
+    burst({ from: 2200, to: 1500, seconds: 0.18, volume: 0.25, q: 0.8 });
+    tone("sine", 1400, 0.07, 0.05, { delay: 0.17 });
+  },
+  // Each disaster sounds like itself.
   Fire: () => {
-    siren(0.07);
-    [0, 0.15, 0.32, 0.5, 0.7].forEach((delay) => noise(0.25, 3500, 0.25, delay)); // crackling
+    siren({ seconds: 2.2, volume: 0.07 });
+    crackles(26, 2, 0.4);
+    burst({ kind: "brown", filterType: "lowpass", from: 500, to: 200, seconds: 2, volume: 0.6 });
   },
   Earthquake: () => {
-    noise(1.6, 80, 1, 0);
-    tone(55, 30, 1.4, { type: "triangle", volume: 0.3 });
-    siren(0.06);
+    burst({ kind: "brown", filterType: "lowpass", from: 140, to: 50, seconds: 2.6, volume: 1.4 });
+    tone("sine", 38, 2.4, 0.35);
+    for (let i = 0; i < 12; i++) burst({ from: 700 + Math.random() * 2500, seconds: 0.05 + Math.random() * 0.1, volume: 0.25, delay: Math.random() * 2.2, pan: Math.random() * 2 - 1, q: 2 }); // cracks and falling stones
+    siren({ seconds: 2.2, volume: 0.05, delay: 0.4 });
   },
   Flood: () => {
-    noise(1.4, 700, 0.55, 0);
-    tone(300, 150, 1.2, { volume: 0.1 });
-    siren(0.06);
+    burst({ kind: "brown", filterType: "lowpass", from: 900, to: 300, seconds: 2.4, volume: 1.1 }); // the wave
+    burst({ filterType: "highpass", from: 3000, to: 3000, seconds: 2.6, volume: 0.15, delay: 0.3 }); // spray
+    siren({ seconds: 2.2, volume: 0.05, delay: 0.4 });
   },
-  dispatch: () => siren(0.06),
+  // Police: a fast "yelp" siren.
+  police: () => siren({ low: 700, high: 1500, rate: 3.2, seconds: 1.6, volume: 0.07, pan: -0.5 }),
+  // The whole team rolls out: police yelp, ambulance nee-naw, then the fire truck air horn.
+  dispatch: () => {
+    SOUNDS.squelch();
+    SOUNDS.police();
+    setTimeout(() => SOUNDS.ambulance(), 500);
+    setTimeout(() => SOUNDS.horn(), 1300);
+  },
+  // Fire truck air horn: a chord of three low notes, two blasts.
+  horn: () => [0, 0.8].forEach((delay) => [349, 440, 523].forEach((f, i) => tone("sawtooth", f * (1 + i * 0.002), 0.65, 0.07, { delay, lowpass: 1800, pan: 0.6 }))),
+  // European ambulance: "nee-naw".
+  ambulance: () => [0, 0.45, 0.9, 1.35].forEach((delay, i) => tone("sawtooth", i % 2 ? 770 : 960, 0.42, 0.06, { delay, lowpass: 2600, pan: 0.4 })),
+  // Tape rewind: a quick whirring sweep.
   rewind: () => {
-    for (let i = 0; i < 6; i++) tone(1100 - i * 130, 800 - i * 130, 0.1, { type: "square", volume: 0.05, delay: i * 0.07 });
+    burst({ from: 3200, to: 400, seconds: 0.55, volume: 0.35, q: 2 });
+    for (let i = 0; i < 6; i++) tone("square", 1100 - i * 130, 0.1, 0.035, { delay: i * 0.07, to: 800 - i * 130 });
   },
-  cheer: () => [523, 659, 784, 1047].forEach((note, i) => tone(note, note, 0.3, { type: "triangle", volume: 0.13, delay: i * 0.11 })),
+  // A crowd cheers and claps, then a happy ambulance two-tone goes off.
+  cheer: () => {
+    burst({ from: 1200, to: 1600, seconds: 1.8, volume: 0.5, q: 0.6, swell: 0.3 });
+    burst({ from: 700, to: 900, seconds: 1.8, volume: 0.35, q: 0.5, swell: 0.3 });
+    crackles(34, 1.6, 0.35);
+    [523, 659, 784].forEach((frequency, i) => tone("triangle", frequency, 0.35, 0.09, { delay: i * 0.09 }));
+  },
+  // The classic sad trombone: two sliding notes that droop.
   sad: () => {
-    tone(420, 180, 0.7, { type: "sawtooth", volume: 0.1 });
-    noise(0.6, 150, 0.5);
+    tone("sawtooth", 311, 0.45, 0.1, { lowpass: 900, to: 294 });
+    tone("sawtooth", 277, 0.9, 0.1, { lowpass: 900, delay: 0.5, to: 220 });
+    burst({ kind: "brown", filterType: "lowpass", from: 200, to: 80, seconds: 0.9, volume: 0.5 });
   },
   gameover: () => {
-    [330, 262, 196, 131].forEach((note, i) => tone(note, note * 0.97, 0.6, { type: "triangle", volume: 0.16, delay: i * 0.4 }));
-    noise(1.8, 90, 0.8, 0.5);
+    [330, 294, 262, 196].forEach((frequency, i) => tone("sawtooth", frequency, 0.7, 0.1, { lowpass: 800, delay: i * 0.5, to: frequency * 0.96 }));
+    burst({ kind: "brown", filterType: "lowpass", from: 120, to: 45, seconds: 2.6, volume: 1 });
   },
-  win: () => [523, 659, 784, 1047, 1319, 1568].forEach((note, i) => tone(note, note, 0.4, { type: "triangle", volume: 0.13, delay: i * 0.13 })),
+  // A short brass fanfare.
+  win: () => {
+    [[523, 659, 784], [523, 659, 784], [587, 740, 880], [659, 784, 1047]].forEach((chord, i) =>
+      chord.forEach((frequency) => tone("sawtooth", frequency, i === 3 ? 1.1 : 0.22, 0.045, { delay: i * 0.24, lowpass: 2500, attack: 0.02 })));
+    burst({ from: 1300, to: 1600, seconds: 2, volume: 0.35, q: 0.6, swell: 0.3, delay: 0.5 });
+    crackles(30, 1.8, 0.3);
+  },
 };
+
+// The dispatcher: the browser's own text-to-speech, with a radio squelch before and after.
+let speaking = 0;
+function say(text) {
+  if (muted || !unlocked || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  SOUNDS.squelch();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.rate = 1.05;
+  speech.pitch = 0.7;
+  speech.volume = 0.95;
+  const voice = speechSynthesis.getVoices().find((one) => /^en[-_](US|GB)/i.test(one.lang));
+  if (voice) speech.voice = voice;
+  const mine = ++speaking;
+  speech.onend = () => mine === speaking && !muted && SOUNDS.squelch();
+  speechSynthesis.speak(speech);
+}
+
+// The city around you: traffic hum, far-off horns, the roar and crackle of fire, and water.
+let world = null;
+const level = { traffic: 0, fire: 0, flood: 0 };
+function startWorld() {
+  if (world || !unlocked) return;
+  world = {
+    traffic: loopNoise("brown", "lowpass", 420, 0),
+    fire: loopNoise("brown", "bandpass", 260, 0, 0.8),
+    water: loopNoise("brown", "bandpass", 520, 0, 0.7),
+  };
+  setInterval(() => {
+    if (!muted && level.fire > 0) crackles(Math.round(level.fire * (2 + Math.random() * 4)), 0.1, 0.25);
+  }, 110);
+  (function horn() {
+    setTimeout(() => {
+      if (!muted && level.traffic > 0) {
+        const pan = Math.random() * 1.6 - 0.8;
+        [0, 0.28].forEach((delay) => tone("sawtooth", 420 + Math.random() * 60, 0.22, 0.03, { delay, lowpass: 700, pan }));
+      }
+      horn();
+    }, 6000 + Math.random() * 9000);
+  })();
+}
+function setWorld() {
+  if (!world) return;
+  const t = audio.currentTime;
+  world.traffic.gain.setTargetAtTime(level.traffic * 0.22, t, 0.5);
+  world.fire.gain.setTargetAtTime(level.fire * 0.14, t, 0.5);
+  world.water.gain.setTargetAtTime(level.flood * 0.12, t, 0.5);
+}
 
 // ---- Music and engine hum: both go through one master volume that the mute button controls ----
 let master = null;
@@ -222,6 +381,10 @@ export const sound = {
   // Music on or off. It waits for the first click, then plays until it is switched off.
   music(on) {
     song.wanted = on;
+    level.traffic = on ? 1 : 0;
+    if (!on) level.fire = level.flood = 0;
+    startWorld();
+    setWorld();
     if (on) {
       runMusic();
     } else {
@@ -235,6 +398,13 @@ export const sound = {
     song.intensity = Math.max(0, Math.min(1, value));
     song.night = night;
   },
+  // Which disasters are burning or flooding right now: they add crackle and water to the city sound.
+  hazards(fire, flood) {
+    level.fire = fire ? 1 : 0;
+    level.flood = flood ? 1 : 0;
+    setWorld();
+  },
+  say,
   // How many vehicles are out, from 0 to 1.
   engine(level) {
     setEngine(level);
@@ -249,6 +419,7 @@ export const sound = {
     muted = !muted;
     localStorage.setItem(KEY, muted ? "1" : "0");
     if (master) master.gain.value = muted ? 0 : 1;
+    if (muted && "speechSynthesis" in window) speechSynthesis.cancel();
     if (!muted) SOUNDS.tick();
     return muted;
   },
