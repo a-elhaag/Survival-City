@@ -177,6 +177,14 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     label.visible = false;
     scene.add(label);
 
+    // A permanent sign so the player always knows which district is which.
+    const sign = document.createElement("div");
+    sign.className = "sign";
+    sign.textContent = id;
+    const signObject = new CSS2DObject(sign);
+    signObject.position.set(center.x, Math.max(...buildings.map((one) => one.size[1])) + 1.2, center.z);
+    scene.add(signObject);
+
     // Only buildings on the front edge can be reached by a crew.
     // Shops on the ground floor of the buildings that face the open side.
     const frontage = buildings.filter((one) => (FRONTS[id].face === "z" ? one.row === block.rows - 1 : one.col === block.cols - 1));
@@ -230,7 +238,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
       const { element } = district.label;
       const kind = KINDS[incident.type];
       const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}`;
-      const text = `${kind.icon} ${incident.note}`;
+      const text = `${id} · ${kind.icon} ${incident.note}`;
       if (element.className !== name) element.className = name;
       if (district.caption.textContent !== text) district.caption.textContent = text;
       district.meter.style.setProperty("--danger", incident.danger.toFixed(2));

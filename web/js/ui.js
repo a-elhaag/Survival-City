@@ -71,7 +71,6 @@ function showEnd() {
   set("text", `${lost ? "Too many places were left without help. " : ""}${state.score} points · ${state.saved} people saved`);
   set("start", "Play again");
   if (state.score > best()) localStorage.setItem(BEST, state.score);
-  showBest();
   $("stars").hidden = false;
   $("screen").hidden = false;
 }
@@ -233,27 +232,18 @@ $("undo").addEventListener("click", async () => {
   drawGarage();
 });
 
-// Best score is kept in this browser only.
+// Best score is kept in this browser only (the first page shows it too).
 const BEST = "survival-city-best";
 const best = () => Number(localStorage.getItem(BEST)) || 0;
-function showBest() {
-  set("best", best() ? `Best score: ${best()} points` : "Can you keep the city safe all day?");
-}
-showBest();
-city.attract(true);
 
 function begin() {
   city.reset();
   requested.clear();
   startGame();
   drawGarage();
-  city.attract(false);
-  $("app").classList.remove("intro");
-  $("intro").hidden = true;
   $("screen").hidden = true;
   render();
 }
-$("go").addEventListener("click", begin);
 $("start").addEventListener("click", begin);
 
 // A short announcement in the middle of the screen.
@@ -311,3 +301,7 @@ function frame(now) {
 
 render();
 requestAnimationFrame(frame);
+
+// The game starts from the first page (start.html). Opening this page directly goes there.
+if (new URLSearchParams(location.search).has("play")) begin();
+else location.replace("start.html");
