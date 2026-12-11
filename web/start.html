@@ -15,53 +15,92 @@
     }
   </script>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #070b18; }
-    #view { position: fixed; inset: 0; cursor: default; }
-    /* Dark film over the city, so the title is easy to read. */
-    .shade { position: fixed; inset: 0; pointer-events: none;
-      background: radial-gradient(ellipse 60% 45% at center, rgba(7,11,24,.72) 0%, rgba(7,11,24,.2) 100%),
-                  radial-gradient(ellipse at center, rgba(7,11,24,0) 40%, rgba(7,11,24,.7) 100%),
-                  linear-gradient(to bottom, rgba(7,11,24,.55), rgba(7,11,24,0) 35%, rgba(7,11,24,0) 60%, rgba(7,11,24,.8)); }
-    /* Red and blue light that slowly sweeps the screen, like a police car just out of sight. */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
+    body { font-family: "Arial Black", "Impact", system-ui, sans-serif; color: #fff; }
+    #view { position: fixed; inset: 0; cursor: default; filter: saturate(1.25) contrast(1.1) brightness(.8); }
     /* The city's own labels are for the game, not the first page. */
-    #view > div:not(:has(canvas)), #view .sign, #view .tag { display: none !important; }
-    .lights { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .5;
-      background: radial-gradient(circle at 0% 100%, rgba(255,40,40,.55), transparent 38%),
-                  radial-gradient(circle at 100% 100%, rgba(50,110,255,.55), transparent 38%);
-      animation: flash 1.6s steps(1) infinite; }
-    @keyframes flash { 0% { opacity: .55 } 25% { opacity: .1 } 50% { opacity: .55 } 75% { opacity: .1 } }
-    .hero { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: #fff;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; pointer-events: none; }
-    .hero > div { pointer-events: auto; padding: 0 24px; }
-    .kicker { letter-spacing: .5em; font-size: 12px; color: #ff8a80; text-transform: uppercase; margin-bottom: 14px;
-      animation: rise .9s .2s both; }
-    h1 { margin: 0; font-size: clamp(48px, 9vw, 108px); font-weight: 900; letter-spacing: .04em; line-height: 1;
-      text-shadow: 0 6px 40px rgba(0,0,0,.7); animation: rise .9s .4s both; }
-    h1 b { color: #ff4d4d; }
-    .line { margin: 18px 0 38px; font-size: clamp(15px, 2vw, 20px); color: #cfd8ff; opacity: .9;
-      animation: rise .9s .7s both; }
-    .go { font: inherit; font-weight: 800; font-size: 19px; letter-spacing: .08em; color: #fff; cursor: pointer;
-      padding: 17px 46px; border: 0; border-radius: 999px; background: #e63946;
-      box-shadow: 0 0 0 0 rgba(230,57,70,.6), 0 12px 36px rgba(230,57,70,.45);
-      animation: rise .9s 1s both, pulse 2s 2s infinite; transition: transform .15s; }
-    .go:hover { transform: scale(1.06); }
-    @keyframes rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
-    @keyframes pulse { 70% { box-shadow: 0 0 0 22px rgba(230,57,70,0), 0 12px 36px rgba(230,57,70,.45) } 100% { box-shadow: 0 0 0 0 rgba(230,57,70,0), 0 12px 36px rgba(230,57,70,.45) } }
-    .best { margin-top: 22px; font-size: 13px; color: #9fb0e8; min-height: 18px; animation: rise .9s 1.2s both; }
-    .mute { position: fixed; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+    #view > div:not(:has(canvas)) { display: none !important; }
+
+    /* Dark film + vignette */
+    .shade { position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse 55% 42% at 50% 46%, rgba(4,6,14,.82), rgba(4,6,14,.25) 100%),
+                  radial-gradient(ellipse at center, transparent 35%, rgba(2,3,8,.88) 100%); }
+    /* Two spinning beacons, one red and one blue, like emergency lights on the walls. */
+    .beacon { position: fixed; width: 150vmax; height: 150vmax; top: 50%; pointer-events: none; mix-blend-mode: screen; opacity: .5; }
+    .beacon.red  { left: -80vmax;  margin-top: -75vmax; background: conic-gradient(from 0deg, rgba(255,30,50,.8), transparent 14%, transparent 100%); animation: spin 2.6s linear infinite; }
+    .beacon.blue { right: -80vmax; margin-top: -75vmax; background: conic-gradient(from 180deg, rgba(40,110,255,.8), transparent 14%, transparent 100%); animation: spin 2.6s linear infinite reverse; }
+    @keyframes spin { to { transform: rotate(360deg) } }
+    #fx { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: screen; }
+    /* Scanlines for a screen feel */
+    .scan { position: fixed; inset: 0; pointer-events: none; opacity: .18;
+      background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.9) 3px); }
+
+    /* Hazard tape top and bottom, scrolling */
+    .tape { position: fixed; left: 0; right: 0; height: 26px; z-index: 3; overflow: hidden;
+      background: repeating-linear-gradient(-45deg, #ffd400 0 22px, #111 22px 44px); background-size: 62px 62px;
+      box-shadow: 0 0 30px rgba(255,212,0,.35); animation: tape 1.6s linear infinite; }
+    .tape.top { top: 0; } .tape.bottom { bottom: 0; animation-direction: reverse; }
+    @keyframes tape { to { background-position: 62px 0 } }
+
+    .hero { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; z-index: 2; pointer-events: none; }
+    .hero > div { pointer-events: auto; transition: transform .1s; }
+    .alert { display: inline-flex; align-items: center; gap: 12px; letter-spacing: .45em; font-size: 13px; color: #ff6b6b; text-transform: uppercase;
+      padding: 8px 18px; border: 1px solid rgba(255,80,80,.5); border-radius: 4px; background: rgba(120,0,10,.35);
+      animation: drop .7s .2s both, blink 1.1s 1s infinite; }
+    .alert i { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 14px #ff3b3b; }
+    @keyframes blink { 50% { box-shadow: 0 0 24px rgba(255,60,60,.7) } }
+    h1 { margin: 22px 0 0; line-height: .9; font-size: clamp(56px, 12vw, 150px); text-transform: uppercase; letter-spacing: .02em; }
+    h1 span { display: block; }
+    /* Letters slam in one after another, with a red/blue ghost for a glitchy neon look */
+    h1 .l { display: inline-block; opacity: 0; animation: slam .55s cubic-bezier(.2,1.6,.4,1) forwards; }
+    h1 .a { color: #fff; text-shadow: 0 0 22px rgba(255,255,255,.55), 3px 0 0 rgba(255,40,60,.8), -3px 0 0 rgba(40,140,255,.8), 0 14px 60px #000; animation-name: slam, glitch; animation-duration: .55s, 5s; animation-delay: var(--d), 2.5s; animation-iteration-count: 1, infinite; animation-fill-mode: forwards, none; }
+    h1 .b { color: #ff3b3b; text-shadow: 0 0 30px rgba(255,59,59,.9), 0 0 70px rgba(255,59,59,.5), 0 14px 60px #000; animation-delay: var(--d); }
+    @keyframes slam { from { opacity: 0; transform: translateY(-120px) scale(2.4) rotate(-8deg) } to { opacity: 1; transform: none } }
+    @keyframes glitch { 0%, 92%, 100% { transform: none } 94% { transform: translateX(-6px) skewX(8deg) } 96% { transform: translateX(7px) skewX(-8deg) } 98% { transform: translateX(-2px) } }
+    .line { margin: 26px 0 40px; font-family: system-ui, sans-serif; font-weight: 600; letter-spacing: .12em; font-size: clamp(14px, 1.8vw, 20px); color: #d5defc;
+      animation: drop .8s 1.5s both; }
+    .line b { color: #ffd400; font-weight: 800; }
+
+    /* The big start button: a siren dome with a shine sweep */
+    .go { position: relative; font: inherit; font-size: 24px; letter-spacing: .14em; color: #fff; cursor: pointer; border: 0; overflow: hidden;
+      padding: 22px 64px; border-radius: 14px; text-transform: uppercase;
+      background: linear-gradient(#ff4d4d, #c4101f); box-shadow: 0 6px 0 #7d0610, 0 18px 50px rgba(255,40,40,.6), inset 0 2px 0 rgba(255,255,255,.35);
+      animation: drop .8s 1.8s both, throb 1.4s 2.6s infinite; transition: transform .12s, box-shadow .12s; }
+    .go::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -90px; transform: skewX(-20deg);
+      background: rgba(255,255,255,.55); animation: shine 2.8s 3s infinite; }
+    .go:hover { transform: translateY(-3px) scale(1.05); }
+    .go:active { transform: translateY(5px); box-shadow: 0 1px 0 #7d0610, 0 8px 30px rgba(255,40,40,.5); }
+    @keyframes shine { 0% { left: -90px } 40%, 100% { left: 130% } }
+    @keyframes throb { 50% { box-shadow: 0 6px 0 #7d0610, 0 18px 90px rgba(255,40,40,.95), inset 0 2px 0 rgba(255,255,255,.35) } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-22px) } to { opacity: 1; transform: none } }
+
+    /* Three danger chips under the button */
+    .chips { display: flex; justify-content: center; gap: 14px; margin-top: 34px; font-family: system-ui, sans-serif; animation: drop .8s 2.1s both; }
+    .chip { padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #fff;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(6px); }
+    .chip.fire { border-color: #ff8a3d; box-shadow: 0 0 16px rgba(255,138,61,.35) }
+    .chip.flood { border-color: #3da5ff; box-shadow: 0 0 16px rgba(61,165,255,.35) }
+    .chip.quake { border-color: #c79b5a; box-shadow: 0 0 16px rgba(199,155,90,.35) }
+    .best { margin-top: 18px; font-family: system-ui, sans-serif; font-size: 13px; letter-spacing: .15em; color: #ffd400; min-height: 18px; }
+
+    /* Everything waits behind the gate, then plays when you enter, so you see the title slam in. */
+    body:not(.play) .hero * { animation-play-state: paused !important; }
+    .flash { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: #cfe0ff; opacity: 0; }
+    .flash.on { animation: bolt .7s ease-out; }
+    @keyframes bolt { 0% { opacity: .85 } 12% { opacity: .1 } 24% { opacity: .65 } 100% { opacity: 0 } }
+    .mute { position: fixed; top: 40px; right: 16px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
       background: rgba(255,255,255,.14); color: #fff; font-size: 18px; backdrop-filter: blur(6px); }
     /* Tap-to-enter gate (browsers need one click before they allow sound) */
-    .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center; color: #fff;
-      font-family: system-ui, sans-serif; background: radial-gradient(circle, #1b2748, #070b18); transition: opacity .6s; }
+    .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center;
+      background: radial-gradient(circle, #1b2748, #05070f); transition: opacity .6s; }
     .gate.hide { opacity: 0; pointer-events: none; }
-    .gate .big { font-size: 64px; animation: spin 1.4s linear infinite; filter: drop-shadow(0 0 20px #f33); }
-    @keyframes spin { 50% { transform: scale(1.15) } }
+    .gate .big { font-size: 64px; animation: pulse 1.4s ease-in-out infinite; filter: drop-shadow(0 0 20px #f33); }
+    @keyframes pulse { 50% { transform: scale(1.18) } }
     .gate h2 { margin: 12px 0 6px; font-size: 40px; letter-spacing: .12em; }
-    .gate p { margin: 0 0 26px; letter-spacing: .3em; font-size: 12px; color: #9fb0e8; text-transform: uppercase; }
-    .gate button { font: inherit; font-weight: 700; font-size: 17px; color: #fff; background: #e63946; border: 0; border-radius: 999px; padding: 14px 36px; cursor: pointer; }
-    .gate a { display: block; margin-top: 16px; font-size: 13px; color: #9fb0e8; cursor: pointer; text-decoration: underline; }
-    .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
-      background: linear-gradient(90deg, #d00 0 50%, #06f 50% 100%); }
+    .gate p { margin: 0 0 26px; letter-spacing: .3em; font: 12px system-ui; color: #9fb0e8; text-transform: uppercase; }
+    .gate button { font: 700 17px system-ui; color: #fff; background: #e63946; border: 0; border-radius: 999px; padding: 14px 36px; cursor: pointer; }
+    .gate a { display: block; margin-top: 16px; font: 13px system-ui; color: #9fb0e8; cursor: pointer; text-decoration: underline; }
+    .wipe { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #d00 0 50%, #06f 50% 100%); }
     .wipe.on { animation: wipe 1.2s ease-in forwards; }
     @keyframes wipe { 0% { opacity: 0 } 30% { opacity: .85 } 100% { opacity: 1 } }
   </style>
@@ -69,14 +108,20 @@
 <body>
   <div id="view"></div>
   <div class="shade"></div>
-  <div class="lights"></div>
+  <div class="beacon red"></div>
+  <div class="beacon blue"></div>
+  <canvas id="fx"></canvas>
+  <div class="scan"></div>
+  <div class="tape top"></div>
+  <div class="tape bottom"></div>
 
   <div class="hero">
-    <div>
-      <div class="kicker">Disaster Response Center</div>
-      <h1>SURVIVAL <b>CITY</b></h1>
-      <p class="line">Fires. Floods. Earthquakes. Save everyone before night.</p>
-      <button class="go" id="go" type="button">START THE DAY</button>
+    <div id="title">
+      <div class="alert"><i></i>Emergency · Disaster Response Center</div>
+      <h1><span id="w1"></span><span id="w2"></span></h1>
+      <p class="line">The city is about to <b>break</b>. Only <b>you</b> can save it.</p>
+      <button class="go" id="go" type="button">Start the day</button>
+      <div class="chips"><span class="chip fire">🔥 FIRE</span><span class="chip flood">🌊 FLOOD</span><span class="chip quake">🏚️ EARTHQUAKE</span></div>
       <div class="best" id="best"></div>
     </div>
   </div>
@@ -92,6 +137,7 @@
       <a id="quiet">or enter without sound</a>
     </div>
   </div>
+  <div class="flash" id="flash"></div>
   <div class="wipe" id="wipe"></div>
 
   <script type="module">
@@ -103,32 +149,120 @@
     city.setDay(0.88);
     city.attract(true);
 
-    const best = Number(localStorage.getItem("survival-city-best") || 0);
-    $("best").textContent = best ? `Your best: ${best} points` : "";
+    // Title letters, each slams in a little later than the one before.
+    const word = (id, text, cls, start) => {
+      $(id).innerHTML = [...text].map((ch, i) => `<span class="l ${cls}" style="--d:${(start + i * 0.07).toFixed(2)}s">${ch}</span>`).join("");
+    };
+    word("w1", "SURVIVAL", "a", 0.5);
+    word("w2", "CITY", "b", 1.0);
 
-    // ---- Sound: calm night city, with a siren far away now and then ----
+    // Rain and glowing embers drifting over the city.
+    const fx = $("fx"), g = fx.getContext("2d");
+    let W = 0, H = 0;
+    const resize = () => { W = fx.width = innerWidth; H = fx.height = innerHeight; };
+    resize(); addEventListener("resize", resize);
+    const rain = Array.from({ length: 140 }, () => ({ x: Math.random() * 2000, y: Math.random() * 1200, s: 14 + Math.random() * 18, l: 10 + Math.random() * 16 }));
+    const embers = Array.from({ length: 50 }, () => ({ x: Math.random() * 2000, y: Math.random() * 1200, s: 0.4 + Math.random() * 1.1, r: 1 + Math.random() * 2.2, p: Math.random() * 6 }));
+    (function draw(t = 0) {
+      g.clearRect(0, 0, W, H);
+      g.strokeStyle = "rgba(170,200,255,.28)"; g.lineWidth = 1;
+      g.beginPath();
+      for (const d of rain) { d.y += d.s; d.x -= d.s * 0.18; if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 200); } g.moveTo(d.x, d.y); g.lineTo(d.x - d.l * 0.18, d.y + d.l); }
+      g.stroke();
+      for (const e of embers) {
+        e.y -= e.s; e.x += Math.sin(t / 700 + e.p) * 0.5;
+        if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
+        g.fillStyle = `rgba(255,${120 + Math.sin(t / 200 + e.p) * 50 | 0},40,${0.55 + Math.sin(t / 300 + e.p) * 0.3})`;
+        g.shadowColor = "#ff7a1a"; g.shadowBlur = 12;
+        g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
+      }
+      g.shadowBlur = 0;
+      requestAnimationFrame(draw);
+    })();
+
+    // The title leans a little toward the mouse.
+    addEventListener("pointermove", (e) => {
+      const x = (e.clientX / innerWidth - 0.5) * 2, y = (e.clientY / innerHeight - 0.5) * 2;
+      $("title").style.transform = `translate(${x * 10}px, ${y * 8}px)`;
+    });
+
+    const best = Number(localStorage.getItem("survival-city-best") || 0);
+    $("best").textContent = best ? `★ YOUR BEST: ${best} POINTS` : "";
+
+    // ---- Sound: a stormy night in the city (all made in the browser) ----
     const KEY = "survival-city-muted";
     const A = { ctx: null, out: null, muted: localStorage.getItem(KEY) === "1", on: false };
-    const noiseBuffer = () => {
+    const buffers = {};
+    const noiseBuffer = (kind) => {
+      if (buffers[kind]) return buffers[kind];
       const c = A.ctx, b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0);
       let last = 0;
-      for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
-      return b;
+      for (let i = 0; i < d.length; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.02 * w) / 1.02;
+        d[i] = kind === "brown" ? last * 3.5 : w;
+      }
+      return (buffers[kind] = b);
     };
-    // A siren: a sawtooth swept up and down by a slow wave. Quiet and panned when it is "far away".
-    const siren = ({ low, high, rate, seconds, volume, pan = 0 }) => {
-      const c = A.ctx, t = c.currentTime;
+    const hear = () => A.on && !A.muted;
+    // Noise that keeps playing (rain, city rumble).
+    const bed = (kind, type, freq, volume, q = 1) => {
+      const src = A.ctx.createBufferSource(); src.buffer = noiseBuffer(kind); src.loop = true;
+      const f = A.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const g = A.ctx.createGain(); g.gain.value = volume;
+      src.connect(f).connect(g).connect(A.out); src.start();
+      return g;
+    };
+    // A short burst of noise that fades: thunder, impact, whoosh.
+    const burst = ({ kind = "brown", type = "lowpass", from = 300, to = from, seconds = 1, volume = 0.5, delay = 0, pan = 0, swell = 0 }) => {
+      const c = A.ctx, t = c.currentTime + delay;
+      const src = c.createBufferSource(); src.buffer = noiseBuffer(kind);
+      const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + seconds);
+      const g = c.createGain();
+      if (swell) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume, t + seconds * swell); }
+      else g.gain.setValueAtTime(volume, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+      src.connect(f).connect(g).connect(new StereoPannerNode(c, { pan })).connect(A.out);
+      src.start(t, Math.random() * 2, seconds + 0.05);
+    };
+    const tone = (type, from, to, seconds, volume, { delay = 0, pan = 0, lowpass = 3000 } = {}) => {
+      const c = A.ctx, t = c.currentTime + delay;
+      const o = c.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + seconds);
+      const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = lowpass;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+      o.connect(f).connect(g).connect(new StereoPannerNode(c, { pan })).connect(A.out);
+      o.start(t); o.stop(t + seconds + 0.05);
+    };
+    // A siren: a sawtooth swept up and down by a slow wave, like a real wail.
+    const siren = ({ low, high, rate, seconds, volume, pan = 0, delay = 0 }) => {
+      const c = A.ctx, t = c.currentTime + delay;
       const osc = c.createOscillator(), sweep = c.createOscillator(), depth = c.createGain();
       osc.type = "sawtooth"; osc.frequency.value = (low + high) / 2;
       sweep.type = "triangle"; sweep.frequency.value = rate; depth.gain.value = (high - low) / 2;
       sweep.connect(depth).connect(osc.frequency);
-      const filter = c.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 1800;
+      const filter = c.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 1900;
       const gain = c.createGain();
       gain.gain.setValueAtTime(0.0001, t);
       gain.gain.exponentialRampToValueAtTime(volume, t + seconds * 0.4);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
       osc.connect(filter).connect(gain).connect(new StereoPannerNode(c, { pan })).connect(A.out);
       [osc, sweep].forEach((n) => { n.start(t); n.stop(t + seconds + 0.1); });
+    };
+    // A heavy hit: a deep thump with a crack, used when each title letter lands.
+    const impact = (size = 1) => {
+      if (!hear()) return;
+      tone("sine", 120, 38, 0.5, 0.5 * size, { lowpass: 400 });
+      burst({ from: 1500, to: 200, seconds: 0.25, volume: 0.25 * size, kind: "white", type: "bandpass" });
+    };
+    const thunder = () => {
+      if (!hear()) return;
+      $("flash").classList.remove("on"); void $("flash").offsetWidth; $("flash").classList.add("on");
+      const pan = Math.random() * 1.2 - 0.6;
+      burst({ from: 2500, to: 600, seconds: 0.3, volume: 0.3, kind: "white", type: "bandpass", pan });             // the crack
+      burst({ from: 400, to: 70, seconds: 3.4, volume: 1.2, delay: 0.25, pan, swell: 0.12 });                       // the rolling rumble
+      burst({ from: 250, to: 60, seconds: 2.6, volume: 0.7, delay: 1.2, pan: -pan, swell: 0.2 });                   // the echo
     };
     const startSound = () => {
       if (A.on) return;
@@ -137,23 +271,42 @@
       A.out.gain.value = A.muted ? 0 : 1;
       A.out.connect(A.ctx.destination);
       A.on = true;
-      // soft low rumble of the night city
-      const src = A.ctx.createBufferSource(); src.buffer = noiseBuffer(); src.loop = true;
-      const lp = A.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
-      const g = A.ctx.createGain(); g.gain.value = 0.16;
-      src.connect(lp).connect(g).connect(A.out); src.start();
-      // a far-off siren every so often, alternating police and ambulance
+      bed("brown", "lowpass", 380, 0.16);                    // city rumble
+      bed("white", "highpass", 2500, 0.035);                 // rain on the streets
+      bed("white", "bandpass", 5500, 0.018, 0.6);            // fine rain hiss
+      // a deep tense drone that slowly breathes
+      const drone = A.ctx.createOscillator(), drone2 = A.ctx.createOscillator(), dg = A.ctx.createGain(), lfo = A.ctx.createOscillator(), lg = A.ctx.createGain();
+      drone.type = "sawtooth"; drone.frequency.value = 55; drone2.type = "sawtooth"; drone2.frequency.value = 55.7;
+      const df = A.ctx.createBiquadFilter(); df.type = "lowpass"; df.frequency.value = 160;
+      dg.gain.value = 0.07; lfo.frequency.value = 0.18; lg.gain.value = 0.045;
+      lfo.connect(lg).connect(dg.gain);
+      drone.connect(df); drone2.connect(df); df.connect(dg).connect(A.out);
+      [drone, drone2, lfo].forEach((n) => n.start());
+      // a low alarm pulse, once per beacon turn, with a soft heartbeat under it
+      (function pulse() {
+        setTimeout(() => {
+          if (hear()) {
+            tone("sawtooth", 330, 300, 0.45, 0.035, { lowpass: 700 });
+            tone("sine", 60, 40, 0.22, 0.3, { lowpass: 200 });
+            tone("sine", 60, 40, 0.22, 0.22, { delay: 0.28, lowpass: 200 });
+          }
+          pulse();
+        }, 2600);
+      })();
+      // far-off sirens, alternating police and ambulance
       let n = 0;
       (function far() {
         setTimeout(() => {
-          if (!A.muted) {
-            const pan = Math.random() * 1.4 - 0.7;
-            n++ % 2 ? siren({ low: 760, high: 960, rate: 1.1, seconds: 5, volume: 0.022, pan })
-                    : siren({ low: 650, high: 1350, rate: 0.35, seconds: 6, volume: 0.02, pan });
+          if (hear()) {
+            const pan = Math.random() * 1.6 - 0.8;
+            n++ % 2 ? siren({ low: 760, high: 960, rate: 1.1, seconds: 5, volume: 0.035, pan })
+                    : siren({ low: 650, high: 1350, rate: 0.35, seconds: 6, volume: 0.03, pan });
           }
           far();
-        }, 7000 + Math.random() * 5000);
+        }, 6000 + Math.random() * 4000);
       })();
+      // thunder and lightning now and then
+      (function storm() { setTimeout(() => { thunder(); storm(); }, 8000 + Math.random() * 6000); })();
     };
     const showMute = () => { $("mute").textContent = A.muted ? "🔇" : "🔊"; };
     showMute();
@@ -166,8 +319,17 @@
     };
     const enter = (withSound) => {
       $("gate").classList.add("hide");
+      document.body.classList.add("play");
       if (withSound) { A.muted = false; localStorage.setItem(KEY, "0"); startSound(); showMute(); }
       else { A.muted = true; showMute(); }
+      if (hear()) {
+        setTimeout(thunder, 300);                                                      // lightning as the title appears
+        // one heavy hit for each letter as it slams in
+        [..."SURVIVAL"].forEach((_, i) => setTimeout(() => impact(0.6), (0.5 + i * 0.07) * 1000 + 120));
+        [..."CITY"].forEach((_, i) => setTimeout(() => impact(i === 3 ? 1.6 : 0.8), (1.0 + i * 0.07) * 1000 + 120));
+        setTimeout(() => burst({ from: 200, to: 2500, seconds: 0.9, volume: 0.3, kind: "white", type: "bandpass", swell: 0.9 }), 1500);   // whoosh as the line appears
+        setTimeout(() => [0, 0.12, 0.24].forEach((d) => tone("square", 880 + d * 800, 880 + d * 800, 0.08, 0.04, { delay: d })), 1900); // radio beeps
+      }
     };
     $("enter").onclick = () => enter(true);
     $("quiet").onclick = () => enter(false);
@@ -178,12 +340,23 @@
       if (going) return;
       going = true;
       $("wipe").classList.add("on");
-      if (A.on && !A.muted) {
-        siren({ low: 650, high: 1350, rate: 0.9, seconds: 1.6, volume: 0.12, pan: -0.4 });
-        siren({ low: 700, high: 1500, rate: 3, seconds: 1.4, volume: 0.08, pan: 0.4 });
+      if (hear()) {
+        impact(2);
+        siren({ low: 650, high: 1350, rate: 0.9, seconds: 1.8, volume: 0.13, pan: -0.4 });
+        siren({ low: 700, high: 1500, rate: 3, seconds: 1.6, volume: 0.09, pan: 0.4 });
+        siren({ low: 760, high: 960, rate: 1.4, seconds: 1.6, volume: 0.07, pan: 0, delay: 0.2 });
+        [0, 0.7].forEach((d) => [349, 440, 523].forEach((f) => tone("sawtooth", f, f * 0.99, 0.6, 0.05, { delay: 0.3 + d, lowpass: 1800 }))); // fire truck horn
+        burst({ from: 150, to: 3000, seconds: 1.2, volume: 0.35, kind: "white", type: "bandpass", swell: 0.9 });
       }
       setTimeout(() => (location.href = "index.html?play"), 1300);
     };
+    $("go").onmouseenter = () => { if (hear()) { tone("sawtooth", 200, 700, 0.35, 0.05, { lowpass: 1500 }); burst({ from: 400, to: 2500, seconds: 0.3, volume: 0.12, kind: "white", type: "bandpass", swell: 0.8 }); } };
+    document.querySelectorAll(".chip").forEach((chip, i) => chip.onmouseenter = () => {
+      if (!hear()) return;
+      if (i === 0) burst({ kind: "white", type: "bandpass", from: 2500, to: 1500, seconds: 0.5, volume: 0.25 });          // fire crackle
+      if (i === 1) burst({ from: 900, to: 300, seconds: 0.8, volume: 0.6 });                                          // water whoosh
+      if (i === 2) burst({ from: 140, to: 50, seconds: 0.9, volume: 1.1 });                                           // rumble
+    });
     $("go").onclick = go;
     addEventListener("keydown", (e) => { if (e.key === "Enter" && $("gate").classList.contains("hide")) go(); });
   </script>
