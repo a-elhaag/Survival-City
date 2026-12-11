@@ -74,11 +74,19 @@ export function createDanger(scene, building, type, spot, light) {
       .addScaledVector(out, lift)
       .setY(((floor + 0.45) * height) / floors);
 
+  function roofSpot(i) {
+    return door.clone().addScaledVector(across, (i - 1) * span * 0.3).addScaledVector(out, -0.35).setY(height + 0.35);
+  }
+
+  const water = type === "Flood" ? makeFlood() : null;
+
   const trapped = [0, 1, 2].map((i) => {
     const floor = floors - 1 - (i === 2 ? 1 : 0);
     const column = i === 2 ? Math.floor(columns / 2) : i % columns;
     const person = makeWaver(SHIRTS[i * 2]);
-    person.position.copy(windowAt(column, floor));
+    // A flood drives people up to the roof; otherwise they are stuck at the windows.
+    if (type === "Flood") person.position.copy(roofSpot(i));
+    else person.position.copy(windowAt(column, floor));
     person.rotation.y = facing;
     root.add(person);
     return { person, column, floor };
@@ -138,7 +146,64 @@ export function createDanger(scene, building, type, spot, light) {
   let dousing = false;
   let fallen = null;
   let cheering = null;
+  let debris = null;
   const lean = out.z ? "z" : "x";
+
+  // Water around the building and out into the street, with rain above it.
+  function makeFlood() {
+    const wide = Math.max(11, span + 5);
+    const back = (out.z ? length : width) + 0.8;
+    const reach = back + Math.max(1.5, depth - 2.6);
+    const middle = door.clone().addScaledVector(out, reach / 2 - back);
+    const size = out.z ? [wide, reach] : [reach, wide];
+    const paint = { color: "#3d86bd", transparent: true, depthWrite: false };
+
+    const body = add(root, new THREE.BoxGeometry(size[0], 1, size[1]),
+      new THREE.MeshLambertMaterial({ ...paint, opacity: 0.5 }), middle.x, 0, middle.z);
+    body.castShadow = false;
+    const surface = add(root, new THREE.PlaneGeometry(size[0], size[1], 24, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ ...paint, color: "#6fb4e0", opacity: 0.65 }), middle.x, 0, middle.z);
+    surface.castShadow = false;
+
+    const drops = Array.from({ length: 420 }, (_, i) => ({
+      x: middle.x + (((i * 61) % 101) / 101 - 0.5) * (size[0] + 8),
+      z: middle.z + (((i * 37) % 97) / 97 - 0.5) * (size[1] + 8),
+      offset: ((i * 53) % 89) / 89,
+    }));
+    const streaks = new THREE.BufferGeometry();
+    streaks.setAttribute("position", new THREE.BufferAttribute(new Float32Array(drops.length * 6), 3));
+    const rain = new THREE.LineSegments(streaks,
+      new THREE.LineBasicMaterial({ color: "#b9d6ee", transparent: true, opacity: 0.7 }));
+    rain.frustumCulled = false;
+    root.add(rain);
+
+    return { body, surface, drops, rain, edge: reach - back, level: 0 };
+  }
+
+  function updateFlood(delta, time) {
+    let goal = 0.35 + progress * height * 0.6;
+    if (fallen !== null) goal = height + 0.3; // too late: it reaches the roof
+    if (cheering !== null) goal = 0;
+    water.level += (goal - water.level) * Math.min(1, delta * 1.4);
+
+    water.body.scale.y = Math.max(0.01, water.level);
+    water.body.position.y = water.level / 2;
+    water.surface.position.y = water.level + 0.04;
+    const ripples = water.surface.geometry.attributes.position;
+    for (let i = 0; i < ripples.count; i++) {
+      ripples.setY(i, Math.sin(ripples.getX(i) * 1.7 + time * 3) * 0.08 + Math.cos(ripples.getZ(i) * 2.1 + time * 2.4) * 0.08);
+    }
+    ripples.needsUpdate = true;
+
+    water.rain.visible = cheering === null;
+    const points = water.rain.geometry.attributes.position;
+    water.drops.forEach(({ x, z, offset }, i) => {
+      const y = 15 * (1 - ((time * 1.1 + offset) % 1));
+      points.setXYZ(i * 2, x, y, z);
+      points.setXYZ(i * 2 + 1, x + 0.1, y + 0.9, z);
+    });
+    points.needsUpdate = true;
+  }
 
   function dispose() {
     scene.remove(root);
@@ -189,7 +254,8 @@ export function createDanger(scene, building, type, spot, light) {
     }
     if (type === "Fire") building.material.color.copy(building.base).lerp(BURNT, progress * 0.75);
 
-    if (type === "Earthquake" && !fallen) {
+    const falling = fallen !== null && fallen >= 0;
+    if (type === "Earthquake" && !falling) {
       building.group.rotation[lean] = -(0.04 + progress * 0.2);
       const shake = 0.07 * heat;
       building.group.position.x = building.home.x + Math.sin(time * 38) * shake;
@@ -200,29 +266,79 @@ export function createDanger(scene, building, type, spot, light) {
       light.intensity = type === "Fire" ? heat * (18 + progress * 40 + Math.sin(time * 17) * 7) : 0;
     }
 
+    if (water) updateFlood(delta, time);
+
     for (const { sprite, offset } of puffs) {
+      sprite.visible = !water;
       const age = (time * 0.2 + offset) % 1;
-      const fire = type === "Fire" && !fallen;
+      const fire = type === "Fire" && !falling;
       sprite.position.copy(building.home).addScaledVector(along, Math.sin(offset * 40) * span * 0.35);
       sprite.position.y = fire ? height + age * 9 : 0.5 + age * 3;
       if (!fire) sprite.position.addScaledVector(out, span * 0.5 + age * 1.5);
-      sprite.scale.setScalar(1.5 + age * (fire ? 4 : 3));
+      const burst = falling && fallen < 4 ? 2.8 : 1;
+      sprite.scale.setScalar((1.5 + age * (fire ? 4 : 3)) * burst);
       sprite.material.color.set(fire ? "#454140" : "#bcae98");
       sprite.material.opacity = Math.sin(age * Math.PI) * 0.7 * (fallen === null ? Math.max(0.15, heat) : 1);
     }
 
-    // Too late: the building crumbles in a cloud of dust, then the city rebuilds it.
+    // The building comes down: pieces drop, walls tip over and a heap is left behind.
     if (fallen !== null) {
       fallen += delta;
-      building.group.scale.y = Math.max(0.12, 1 - fallen * 1.2);
-      for (const { person } of trapped) person.visible = false;
-      for (const { flame } of flames) flame.visible = false;
-      if (fallen > 4) dispose();
+      if (water) {
+        for (const { person } of trapped) person.visible = false;
+        if (fallen > 6) dispose();
+      } else if (fallen >= 0) {
+        debris ??= makeDebris();
+        for (const { person } of trapped) person.visible = false;
+        for (const { flame } of flames) flame.visible = false;
+        const drop = Math.min(1, fallen / 1.8);
+        building.group.scale.y = Math.max(0.1, 1 - drop * drop);
+        building.group.rotation[lean] = -(0.04 + progress * 0.2 + drop * 0.22);
+        building.group.position.x = building.home.x + Math.sin(time * 45) * 0.25 * (1 - drop);
+        for (const piece of debris) {
+          if (fallen < piece.wait || piece.mesh.position.y <= piece.floor) continue;
+          piece.speed += 18 * delta;
+          piece.mesh.position.y = Math.max(piece.floor, piece.mesh.position.y - piece.speed * delta);
+          piece.mesh.position.addScaledVector(piece.drift, delta);
+          piece.mesh.rotation.x += delta * 3;
+          piece.mesh.rotation.z += delta * 2;
+        }
+        // The ruin stays for a while before the city rebuilds it.
+        if (fallen > 12) dispose();
+      }
     }
-    if (cheering !== null && (cheering += delta) > 4) dispose();
+    if (cheering !== null) {
+      cheering += delta;
+      if (cheering > 4) {
+        for (const { person } of crowd) person.visible = false;
+        if (fallen === null) dispose();
+      }
+    }
+  }
+
+  function makeDebris() {
+    const wall = `#${building.base.getHexString()}`;
+    return Array.from({ length: 60 }, (_, i) => {
+      const size = 0.35 + ((i * 7) % 6) * 0.14;
+      const mesh = add(root, new THREE.BoxGeometry(size * 1.4, size * 0.7, size),
+        matte([wall, wall, "#8d867c", "#6f6a63"][i % 4]), 0, 0, 0);
+      mesh.position.copy(building.home)
+        .addScaledVector(along, Math.sin(i * 12.9) * span * 0.5)
+        .addScaledVector(out, Math.cos(i * 7.3) * span * 0.5);
+      mesh.position.y = 1 + ((i * 11) % 10) * (height / 10);
+      // Pieces near the middle pile highest.
+      return {
+        mesh,
+        wait: (i % 12) * 0.09,
+        speed: 0,
+        floor: size * 0.4 + ((i * 5) % 7) * 0.12,
+        drift: new THREE.Vector3(Math.sin(i * 3.1), 0, Math.cos(i * 4.7)).multiplyScalar(1.4),
+      };
+    });
   }
 
   const danger = {
+    water, roofSpot,
     building, type, spot, trapped, windowAt, floors, facing, update, dispose,
     gone: false,
     get ending() {
@@ -232,7 +348,11 @@ export function createDanger(scene, building, type, spot, light) {
     clearCrowd: () => crowd.forEach((one) => (one.goal = one.safe)),
     douse: () => (dousing = true),
     collapse: () => (fallen = 0),
-    cheer: () => (cheering = 0),
+    cheer: () => {
+      cheering = 0;
+      // Everyone is out: the shaken building gives way a moment later.
+      if (type === "Earthquake") fallen = -1.5;
+    },
     // Points that other buildings must not hide.
     watched: () => [...trapped.map((item) => item.person), ...crowd.map((item) => item.person)],
   };

@@ -45,7 +45,7 @@ function spawn() {
   state.incidents.push({
     id: ++nextId,
     district: calm[Math.floor(Math.random() * calm.length)],
-    type: Math.random() < 0.5 ? "Fire" : "Earthquake",
+    type: ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)],
     total,
     left: total,
     assigned: false,

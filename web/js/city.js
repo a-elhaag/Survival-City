@@ -21,6 +21,7 @@ const BASE_COLORS = ["#cfd8e3", "#efe3cb", "#ddc29c", "#c9987f", "#b7c3bd", "#e6
 const KINDS = {
   Fire: { css: "fire", icon: "🔥" },
   Earthquake: { css: "quake", icon: "🏚️" },
+  Flood: { css: "flood", icon: "🌊" },
 };
 const WHITE = new THREE.Color("#ffffff");
 const ROOF = 0.3; // how far roofs are lightened towards white
@@ -101,6 +102,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   const setDaylight = createDay(scene, sun, ambient);
   let dayGoal = 0.05; // morning
   let day = dayGoal;
+  const rainSky = new THREE.Color("#8d9aa8");
+  let storm = 0;
 
   const matte = (color) => new THREE.MeshLambertMaterial({ color });
 
@@ -377,6 +380,12 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     day += (dayGoal - day) * Math.min(1, delta * 3);
     const night = setDaylight(day);
     lightUp(night);
+    // Rain clouds grey the sky while there is a flood.
+    const flooding = dangers().some((danger) => danger.water && !danger.ending);
+    storm += ((flooding ? 1 : 0) - storm) * Math.min(1, delta * 1.5);
+    scene.background.lerp(rainSky, storm * 0.6 * (1 - night));
+    scene.fog.color.copy(scene.background);
+    sun.intensity *= 1 - storm * 0.45;
     container.parentElement.classList.toggle("night", night > 0.5);
 
     rescuers.update(delta);
