@@ -1,4 +1,4 @@
-import { state, UNIT_TYPES, UPGRADES, buildUnit, upgradeUnit, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome } from "./api.js";
+import { state, UNIT_TYPES, UPGRADES, buildUnit, upgradeUnit, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, sendTeam, rescued, teamHome, canUndo, undoLast } from "./api.js";
 import { createCity } from "./city.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,7 @@ function render() {
   set("time", dayName());
   city.setDay(dayProgress());
   set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
+  $("undo").disabled = !canUndo();
   set("combo", `Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
   city.setIncidents(state.incidents.map((incident) => {
@@ -93,6 +94,18 @@ function onBuildingClick(district) {
   });
   render();
 }
+
+$("undo").addEventListener("click", () => {
+  const incident = undoLast();
+  if (!incident) return;
+  city.undo(incident.district);
+  const flash = $("rewind");
+  flash.classList.remove("play");
+  void flash.offsetWidth; // lets the animation start again
+  flash.classList.add("play");
+  render();
+  drawGarage();
+});
 
 $("start").addEventListener("click", () => {
   city.reset();

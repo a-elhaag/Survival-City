@@ -104,7 +104,7 @@ export function createDanger(scene, building, type, spot, light) {
     const safe = door.clone()
       .addScaledVector(along, side * (9.2 + (i % 3) * 0.8))
       .addScaledVector(out, 1 + (i % 4));
-    return { person, goal: null, safe, phase: i * 1.7 };
+    return { person, goal: null, safe, home, phase: i * 1.7 };
   });
 
   // Flames sit under the windows, one floor above the other, plus the roof.
@@ -378,6 +378,16 @@ export function createDanger(scene, building, type, spot, light) {
     clearCrowd: () => crowd.forEach((one) => (one.goal = one.safe)),
     crowdCleared: () => crowd.every((one) => !one.goal),
     douse: () => (dousing = true),
+    // Undo: the crowd walks back, the trapped wave again and the fire is no longer being fought.
+    restore: () => {
+      dousing = false;
+      crowd.forEach((one) => {
+        one.goal = null;
+        one.person.position.copy(one.home);
+        one.person.visible = true;
+      });
+      trapped.forEach((one) => (one.person.visible = true));
+    },
     collapse: () => (fallen = 0),
     cheer: () => {
       cheering = 0;

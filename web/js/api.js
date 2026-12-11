@@ -44,6 +44,7 @@ function reset(phase) {
     combo: 0,
     garage: startingUnits(),
     incidents: [],
+    orders: [], // Command history: every dispatch, newest last
   });
   spawnIn = 0.5;
 }
@@ -124,6 +125,7 @@ export function sendTeam(district) {
   // Command: the order remembers which units it sent, so it can be undone later.
   incident.crew = Object.keys(KIND).map(freeOf);
   incident.crew.forEach((unit) => (unit.busy = true));
+  state.orders.push(incident);
   return incident;
 }
 
@@ -152,4 +154,18 @@ function equipmentBonus(incident) {
   if (carried.includes(NEEDS[incident.type])) bonus.push([NEEDS[incident.type], 10]);
   if (carried.includes("Medical Kit")) bonus.push(["Medical Kit", 5]);
   return bonus;
+}
+
+// The newest order that is still on its way. Finished rescues cannot be taken back.
+const lastOrder = () => [...state.orders].reverse().find((incident) => state.incidents.includes(incident));
+export const canUndo = () => state.phase === "playing" && Boolean(lastOrder());
+
+export function undoLast() {
+  const incident = lastOrder();
+  if (!incident) return null;
+  state.orders.splice(state.orders.indexOf(incident), 1);
+  incident.assigned = false; // its countdown starts again where it stopped
+  teamHome(incident.crew);
+  incident.crew = null;
+  return incident;
 }

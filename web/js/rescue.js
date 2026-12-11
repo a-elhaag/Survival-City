@@ -101,7 +101,7 @@ export function createRescue(scene) {
     scene.add(root);
     // walls: [x1, z1, x2, z2] segments that people on foot cannot cross.
     // stops: points that make cars halt in front of the closed-off street.
-    const job = { root, focus: door.clone(), watch: [], effects: [], walls: [], stops: [] };
+    const job = { root, danger, focus: door.clone(), watch: [], effects: [], walls: [], stops: [] };
     jobs.add(job);
 
     const place = (object, position) => {
@@ -123,6 +123,34 @@ export function createRescue(scene) {
       object.add(object.userData.badges);
       vehicles[kind] = { object, road, stop: target.clone().addScaledVector(along, ahead) };
     }
+
+    // Undo: the order is taken back, so every vehicle drives home at once along its own road.
+    job.rewind = () => {
+      for (const actor of [...actors]) if (actor.job === job) actors.delete(actor);
+      job.effects.length = job.walls.length = job.stops.length = job.watch.length = 0;
+      for (const child of [...root.children]) {
+        if (!Object.values(vehicles).some((one) => one.object === child)) root.remove(child);
+      }
+      let back = 0;
+      for (const { object, road } of Object.values(vehicles)) {
+        if (!object.visible) continue;
+        back++;
+        job.watch.push(object);
+        act(job, object, [
+          ...[...road].reverse().map((point) => ["move", point, DRIVE_SPEED * 2.2]),
+          ["do", () => {
+            root.remove(object);
+            if (--back > 0) return;
+            scene.remove(root);
+            jobs.delete(job);
+          }],
+        ]);
+      }
+      if (!back) {
+        scene.remove(root);
+        jobs.delete(job);
+      }
+    };
 
     // Equipment badges pop onto each vehicle one by one once it rolls out.
     job.effects.push(() => {
@@ -485,6 +513,9 @@ export function createRescue(scene) {
       lamps[1].color.set(red ? "#16325c" : "#3d9bff");
       for (const actor of [...actors]) run(actor, delta);
       for (const job of jobs) for (const effect of job.effects) effect(delta);
+    },
+    cancel(danger) {
+      for (const job of [...jobs]) if (job.danger === danger) job.rewind();
     },
     reset() {
       for (const job of jobs) scene.remove(job.root);
