@@ -2,25 +2,26 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { createRescue } from "./rescue.js";
+import { makeBlock, decorate, addStreets } from "./scenery.js";
+import { createDisaster } from "./effects.js";
+import { makeCar } from "./models.js";
 
 // Block bounds on the ground plane. +x runs down-right on screen, +z down-left.
 const DISTRICTS = {
-  D1: { x: [5, 27], z: [-31, -16], cols: 4, rows: 4 },
-  D2: { x: [-27, -5], z: [-31, -16], cols: 4, rows: 4 },
+  D1: { x: [5, 27], z: [-31, -18.5], cols: 4, rows: 4 },
+  D2: { x: [-27, -5], z: [-31, -18.5], cols: 4, rows: 4 },
   D3: { x: [5, 27], z: [5, 28], cols: 4, rows: 4 },
   D4: { x: [-27, -5], z: [5, 28], cols: 4, rows: 4 },
-  D5: { x: [-27, -5], z: [-12, -5], cols: 4, rows: 2 },
-  D6: { x: [5, 27], z: [-12, -5], cols: 4, rows: 2 },
+  D5: { x: [-27, -5], z: [-11.5, -5], cols: 4, rows: 2 },
+  D6: { x: [5, 27], z: [-11.5, -5], cols: 4, rows: 2 },
 };
-const BASE_COLORS = ["#d8dde5", "#f3e7d1", "#e9d4b2"];
+const BASE_COLORS = ["#cfd8e3", "#efe3cb", "#ddc29c", "#c9987f", "#b7c3bd", "#e6e1d8"];
 const KINDS = {
   Fire: { css: "fire", colors: ["#f6d29a", "#f3bc81", "#f0a868"] },
   Earthquake: { css: "quake", colors: ["#f3b0a6", "#ee9b90", "#e8857a"] },
 };
-const ROAD = "#e6dccb";
-const PUFFS = 9;
 const WHITE = new THREE.Color("#ffffff");
-const ROOF = 0.75; // how far roofs are lightened towards white
+const ROOF = 0.3; // how far roofs are lightened towards white
 
 // Road points from HQ to the spot on the road beside a building.
 function route(id, home) {
@@ -34,10 +35,10 @@ function route(id, home) {
   let away;
   if (z > 0) {
     points = [[side, 2.4], [side, reach(home.z)]];
-    away = [Math.sign(x), 0];
+    away = [-Math.sign(x), 0];
   } else if (z > -14) {
     points = [[side, -2.4], [reach(home.x), -2.4]];
-    away = [0, -1];
+    away = [0, 1];
   } else {
     points = [[side, -2.4], [side, -14], [reach(home.x), -14]];
     away = [0, -1];
@@ -85,8 +86,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   controls.maxDistance = 140;
   controls.update();
 
-  scene.add(new THREE.AmbientLight("#f6f8ff", 2.35));
-  const sun = new THREE.DirectionalLight("#fffdf8", 1.75);
+  scene.add(new THREE.AmbientLight("#e8eefc", 1.8));
+  const sun = new THREE.DirectionalLight("#fff2dc", 2.1);
   sun.position.set(30, 45, -22);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -105,19 +106,9 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     return mesh;
   }
 
-  box(86, 0.4, 86, matte("#fffdf9"), 0, -0.2, 0).castShadow = false;
+  box(86, 0.4, 86, matte("#dedacd"), 0, -0.2, 0).castShadow = false;
 
-  // Roads: two wide ones crossing at HQ and one thin side street.
-  const road = matte(ROAD);
-  const line = matte("#ffffff");
-  const strip = (width, depth, x, z, y, material) => {
-    box(width, 0.02, depth, material, x, y, z).castShadow = false;
-  };
-  strip(76, 6, 0, 0, 0.02, road);
-  strip(6, 76, 0, 0, 0.03, road);
-  strip(76, 2.4, 0, -14, 0.02, road);
-  strip(76, 0.25, 0, 0, 0.05, line);
-  strip(0.25, 76, 0, 0, 0.06, line);
+  addStreets(scene, random);
 
   const districts = {};
   for (const [id, block] of Object.entries(DISTRICTS)) {
@@ -137,18 +128,22 @@ export function createCity(container, { canHelp, onBuildingClick }) {
         scene.add(group);
 
         const base = new THREE.Color(pick(BASE_COLORS));
-        const material = matte(base);
-        const roof = matte(base.clone().lerp(WHITE, ROOF));
-        const faces = [material, material, roof, material, material, material];
-        const width = cellX * between(0.68, 0.86);
-        const depth = cellZ * between(0.68, 0.86);
-        const height = between(2, 7);
-        box(width, height, depth, faces, 0, height / 2, 0, group);
+        const width = cellX * between(0.68, 0.84);
+        const depth = cellZ * between(0.68, 0.84);
+        const height = between(2.4, 7);
+        const roofColor = base.clone().lerp(WHITE, ROOF);
+        const [material, roof] = makeBlock(group, base, roofColor, width, height, depth);
+        const surfaces = [material, roof];
+        let top = height;
         if (random() < 0.2) {
-          const top = between(1, 2.2);
-          box(width * 0.6, top, depth * 0.6, faces, 0, height + top / 2, 0, group);
+          const extra = between(1.2, 2.4);
+          surfaces.push(...makeBlock(group, base, roofColor, width * 0.6, extra, depth * 0.6, height));
+          top += extra;
+          surfaces.push(...decorate(group, roof, width, depth, height, () => 1));
+        } else {
+          surfaces.push(...decorate(group, roof, width, depth, height, random));
         }
-        buildings.push({ group, home, size: [width, height, depth], material, roof, base, tint: random(), phase: random() * 10 });
+        buildings.push({ group, home, size: [width, top, depth], material, roof, surfaces, base, tint: random(), phase: random() * 10 });
       }
     }
 
@@ -165,17 +160,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     label.visible = false;
     scene.add(label);
 
-    const puffs = Array.from({ length: PUFFS }, (_, i) => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 16, 12),
-        new THREE.MeshLambertMaterial({ color: "#9a9794", transparent: true, depthWrite: false }),
-      );
-      mesh.visible = false;
-      scene.add(mesh);
-      return { mesh, offset: i / PUFFS, x: between(-5, 5), z: between(-3, 3) };
-    });
-
-    districts[id] = { buildings, center, label, puffs, kind: null, strength: 0 };
+    districts[id] = { buildings, center, label, effects: createDisaster(scene, block, buildings, random), kind: null, strength: 0 };
   }
 
   // HQ
@@ -205,18 +190,11 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   scene.add(hqLabel);
 
   // Vehicles
-  const white = matte("#ffffff");
-  const red = matte("#d6403a");
   const vehicles = [
-    { axis: "x", lane: 2.4, at: -20, speed: 3.5 },
-    { axis: "z", lane: -2.4, at: 14, speed: -2.8 },
+    { axis: "x", lane: 1.6, at: -20, speed: 3.5, paint: "#e0a43a" },
+    { axis: "z", lane: -1.6, at: 14, speed: -2.8, paint: "#4f86c6" },
   ].map((route) => {
-    const group = new THREE.Group();
-    group.scale.setScalar(0.85);
-    box(2.2, 0.8, 1.1, white, 0, 0.65, 0, group);
-    box(1.2, 0.45, 1.05, white, -0.3, 1.25, 0, group);
-    box(2.24, 0.2, 1.14, red, 0, 0.65, 0, group);
-    box(0.4, 0.2, 0.4, red, -0.3, 1.57, 0, group);
+    const group = makeCar(route.paint);
     const heading = route.speed > 0 ? 0 : Math.PI;
     group.rotation.y = route.axis === "x" ? heading : heading - Math.PI / 2;
     scene.add(group);
@@ -272,7 +250,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     const chosen = districts[id].buildings[building];
     const shell = outline(chosen);
     const { path, away } = route(id, chosen.home);
-    rescuers.start(path, away, type, {
+    const aim = new THREE.Vector3(chosen.home.x, chosen.size[1] * 0.8, chosen.home.z);
+    rescuers.start(path, away, type, aim, {
       onRescued() {
         scene.remove(shell);
         outlines.delete(shell);
@@ -328,23 +307,36 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   // Fade the buildings standing between the camera and a rescue.
   const direction = new THREE.Vector3();
   const spot = new THREE.Vector3();
+  // Three.js only honours opacity after a material is rebuilt as transparent.
+  function setSeeThrough(material) {
+    const faded = material.opacity < 0.99;
+    if (material.transparent === faded) return;
+    material.transparent = faded;
+    material.depthWrite = !faded;
+    material.needsUpdate = true;
+  }
+
   function seeThrough(blend) {
     const blocking = new Set();
+    let towerBlocks = false;
     for (const item of rescuers.watched()) {
       item.getWorldPosition(spot).y += 1.5;
       direction.copy(spot).sub(camera.position);
       raycaster.set(camera.position, direction.clone().normalize());
       raycaster.far = direction.length() - 1;
       for (const hit of raycaster.intersectObjects(groups, true)) blocking.add(hit.object.parent);
+      towerBlocks ||= raycaster.intersectObject(hq).length > 0;
     }
     raycaster.far = Infinity;
+    hq.material.opacity += ((towerBlocks ? 0.25 : 1) - hq.material.opacity) * blend;
+    setSeeThrough(hq.material);
+    cap.visible = !hq.material.transparent;
     for (const district of Object.values(districts)) {
-      for (const { group, material, roof } of district.buildings) {
+      for (const { group, surfaces } of district.buildings) {
         const goal = blocking.has(group) ? 0.25 : 1;
-        for (const surface of [material, roof]) {
+        for (const surface of surfaces) {
           surface.opacity += (goal - surface.opacity) * blend;
-          surface.transparent = surface.opacity < 0.99;
-          surface.depthWrite = !surface.transparent;
+          setSeeThrough(surface);
         }
       }
     }
@@ -367,7 +359,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     shift.copy(goal).sub(controls.target).multiplyScalar(blend);
     controls.target.add(shift);
     camera.position.add(shift);
-    const next = zoom + ((busy ? 0.85 : 1) - zoom) * blend;
+    const next = zoom + ((busy ? 0.72 : 1) - zoom) * blend;
     camera.position.sub(controls.target).multiplyScalar(next / zoom).add(controls.target);
     zoom = next;
   }
@@ -412,17 +404,7 @@ export function createCity(container, { canHelp, onBuildingClick }) {
         building.group.position.z = building.home.z + Math.cos(time * 31 + building.phase) * shake;
       }
 
-      for (const puff of district.puffs) {
-        const age = (time * 0.18 + puff.offset) % 1;
-        puff.mesh.visible = district.strength > 0.01;
-        puff.mesh.position.set(
-          district.center.x + puff.x,
-          6 + age * 10,
-          district.center.z + puff.z,
-        );
-        puff.mesh.scale.setScalar(1.1 + age * 1.8);
-        puff.mesh.material.opacity = Math.sin(age * Math.PI) * 0.5 * district.strength;
-      }
+      district.effects.update(kind, time, blend);
     }
 
     for (const vehicle of vehicles) {
