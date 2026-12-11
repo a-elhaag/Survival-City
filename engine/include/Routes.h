@@ -71,7 +71,9 @@ public:
 
     // Factory + Decorator: builds the unit and wraps it in the chosen equipment.
     // Throws std::invalid_argument for an unknown type or upgrade.
-    std::string addUnit(const std::string& type, const std::vector<std::string>& upgrades);
+    std::string addUnit(const std::string& type, const std::vector<std::string>& upgrades, bool announce = true);
+    // A new game: closes every incident, empties and refills the garage (9 units, 3 of each type) and resets the plan.
+    void newGame();
 
     // Picks a free district, tells the sensor, and returns what happened (nothing if the city is full).
     std::optional<Disaster> simulate();
