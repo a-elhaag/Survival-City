@@ -9,6 +9,7 @@ const WALK_SPEED = 4.2;
 const GAP = 5.4; // space between parked vehicles
 const FIRE_KIT = ["#e5b531", "#6b5a2a", "#c8312a"];
 const MEDIC_KIT = ["#ffffff", "#2f5d8a", "#d6403a"];
+const SHIRTS = ["#e46f61", "#8b6fc0", "#4f9fc4"];
 
 // Replaces sharp corners with short curves, so vehicles turn instead of snapping.
 function smooth(path) {
@@ -168,6 +169,69 @@ export function createRescue(scene) {
       ]);
     }
 
+    // A boat fetches people off the roof; paramedics wait at the water's edge.
+    function boatRescue() {
+      const lifter = new THREE.Group(); // floats at the height of the water
+      root.add(lifter);
+      job.effects.push(() => (lifter.position.y = danger.water.level));
+
+      const boat = new THREE.Group();
+      box(boat, "#e8742c", 3.2, 0.3, 1.5, 0, 0.15, 0);
+      for (const z of [-0.75, 0.75]) box(boat, "#e8742c", 3.2, 0.45, 0.25, 0, 0.45, z);
+      for (const x of [-1.7, 1.7]) box(boat, "#e8742c", 0.25, 0.45, 1.5, x, 0.45, 0);
+      for (const x of [-1, 1]) {
+        const crew = makeWaver(FIRE_KIT[0], FIRE_KIT[2]);
+        crew.position.set(x, 0.75, 0);
+        crew.userData.arms.forEach((arm, i) => (arm.rotation.z = i ? -2.4 : 2.4));
+        boat.add(crew);
+      }
+      const shore = front(0, danger.water.edge);
+      boat.position.copy(shore);
+      lifter.add(boat);
+      job.watch.push(boat);
+
+      const rig = place(makeStretcher(...MEDIC_KIT), ambulanceDoor());
+      job.watch.push(rig);
+      const waiting = front(0, danger.spot.depth - 2.4);
+
+      const trip = (index) => {
+        if (index === danger.trapped.length) {
+          lifter.remove(boat);
+          root.remove(rig);
+          return;
+        }
+        const { person } = danger.trapped[index];
+        const passenger = makeWaver(SHIRTS[index]);
+        const patient = makeInjured();
+        patient.position.set(0, 1.25, 0);
+        const wall = front((index - 1) * 1.6, 1);
+        act(job, boat, [
+          ["move", wall, WALK_SPEED],
+          ["wait", 0.7],
+          ["do", () => {
+            person.visible = false;
+            passenger.position.set(0, 0.85, 0);
+            boat.add(passenger);
+          }],
+          ["move", shore, WALK_SPEED],
+          ["do", () => {
+            boat.remove(passenger);
+            rig.add(patient);
+            act(job, rig, [
+              ["move", ambulanceDoor(), WALK_SPEED],
+              ["do", () => {
+                rig.remove(patient);
+                delivered();
+              }],
+              ["move", waiting, WALK_SPEED],
+              ["do", () => trip(index + 1)],
+            ]);
+          }],
+        ]);
+      };
+      act(job, rig, [["move", waiting, WALK_SPEED], ["do", () => trip(0)]]);
+    }
+
     // Raise the ladder and hold a hose on the building.
     function fightFire() {
       const truck = vehicles.fire.object;
@@ -231,6 +295,11 @@ export function createRescue(scene) {
     }
 
     function crews() {
+      if (danger.type === "Flood") {
+        drive("ambulance", 0, () => {});
+        drive("fire", 0.3, boatRescue);
+        return;
+      }
       drive("ambulance", 0, paramedics);
       drive("fire", 0.3, () => {
         if (danger.type === "Fire") fightFire();
