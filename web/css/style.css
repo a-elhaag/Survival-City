@@ -352,3 +352,139 @@ body {
 .sbtn:hover { background: #f1ece5; }
 .sbtn.quit { background: #e63946; border-color: #e63946; color: #fff; }
 .sbtn.quit:hover { background: #c4101f; }
+
+/* ===== Nicer HUD ===== */
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 13px; border: 0; border-radius: 12px;
+  background: rgb(255 255 255 / 0.94); box-shadow: 0 3px 10px rgb(60 45 25 / 0.16);
+  font-weight: 600; letter-spacing: 0.2px;
+}
+.pill i { font-style: normal; font-size: 14px; }
+.pill b { font-size: 14px; color: #b3261e; min-width: 8px; }
+.pill.saved b { color: #17703a; }
+.pill.unit b { color: #2f6fb0; }
+.pill.score b { color: #a86a00; }
+.pill.combo { background: linear-gradient(135deg, #ff8a00, #e52e71); color: #fff; animation: pop 0.3s ease-out; }
+.menu { border-radius: 10px; box-shadow: 0 3px 10px rgb(60 45 25 / 0.16); transition: transform 0.15s; }
+.menu:hover { transform: translateY(-2px); }
+
+/* ===== Incident tags above the buildings ===== */
+.tag.fire, .tag.quake, .tag.flood {
+  --accent: #ff7a1a;
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; row-gap: 4px;
+  padding: 6px 12px 7px 7px; border: 0; border-radius: 14px; text-align: left; line-height: 1.15;
+  background: rgb(28 22 18 / 0.92); color: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.35), inset 0 0 0 1.5px var(--accent);
+  animation: tagin 0.35s cubic-bezier(.2, 1.5, .4, 1);
+}
+.tag.flood { --accent: #3da5ff; }
+.tag.quake { --accent: #d7a35c; }
+.tag.fire::after, .tag.quake::after, .tag.flood::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px;
+  background: rgb(28 22 18 / 0.92); transform: rotate(45deg); border-radius: 0 0 3px 0;
+  box-shadow: 2px 2px 0 -0.5px var(--accent);
+}
+.tag em { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-style: normal; font-size: 17px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.tag span { display: grid; }
+.tag span b { font-size: 12px; letter-spacing: 0.4px; }
+.tag span small { font-size: 11px; color: #ffd9b8; }
+.tag.flood span small { color: #cbe6ff; }
+.tag.quake span small { color: #f1dcbb; }
+.tag i { grid-column: 1 / -1; height: 5px; margin: 0; border-radius: 5px; background: linear-gradient(90deg, #59d98e, #ffd400 50%, #ff4b3a calc(var(--danger, 0) * 100% + 0.1%)) left / 100% 100% no-repeat; position: relative; }
+.tag i::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: calc((1 - var(--danger, 0)) * 100%); border-radius: 0 5px 5px 0; background: rgb(255 255 255 / 0.18); }
+.tag.urgent { animation: urgent 0.7s ease-in-out infinite; --accent: #ff3b30; }
+.tag.urgent i { background: #ff3b30; }
+.tag.urgent i::after { background: rgb(255 255 255 / 0.25); }
+@keyframes tagin { from { opacity: 0; transform: translateY(10px) scale(0.6); } }
+@keyframes urgent { 50% { transform: scale(1.07); box-shadow: 0 6px 24px rgb(255 59 48 / 0.7), inset 0 0 0 1.5px #ff3b30; } }
+
+/* ===== Alert cards ===== */
+.alerts { width: 270px; gap: 8px; }
+.alert {
+  position: relative; display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; overflow: hidden;
+  padding: 10px 12px 12px; border: 0; border-radius: 14px; background: rgb(28 22 18 / 0.93); color: #fff;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.35); --accent: #3da5ff;
+  animation: arrive 0.45s cubic-bezier(.2, 1.4, .4, 1), leave 0.5s ease-in 4.5s forwards;
+}
+.alert.disaster, .alert.lost { --accent: #ff4b3a; }
+.alert.rescue { --accent: #3ddc84; }
+.alert.dispatch { --accent: #ffb020; }
+.alert.undo { --accent: #8f7bff; }
+.alert .a-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; font-size: 21px; background: var(--accent); box-shadow: 0 0 16px var(--accent); }
+.alert .a-body { display: grid; gap: 2px; min-width: 0; }
+.alert b { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); }
+.alert .a-body span { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.alert .chips span { background: rgb(255 255 255 / 0.12); color: #fff; font-size: 10px; font-weight: 600; }
+.alert .a-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: drain 5s linear forwards; }
+@keyframes drain { to { transform: scaleX(0); } }
+
+/* ===== Banner ===== */
+.banner { padding: 12px 30px; background: linear-gradient(135deg, #3b2d1d, #7a5a30); border: 2px solid rgb(255 255 255 / 0.25); letter-spacing: 0.5px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.38); }
+.banner.bad { background: linear-gradient(135deg, #d63a33, #7a1218); }
+.popup { box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); border: 2px solid currentColor; }
+
+/* ===== Playbook cards ===== */
+.card-plan { border-radius: 12px; box-shadow: 0 3px 10px rgb(60 45 25 / 0.16); }
+.card-plan.on { background: #f3f8ff; }
+
+/* ===== Game over / day complete ===== */
+.screen.over { background: radial-gradient(ellipse at center, rgb(70 8 12 / 0.55), rgb(8 2 4 / 0.9)); }
+.screen.win { background: radial-gradient(ellipse at center, rgb(255 200 80 / 0.25), rgb(10 20 50 / 0.82)); }
+.screen { overflow: hidden; }
+.card.end {
+  position: relative; z-index: 1; width: min(92vw, 540px); max-width: none; padding: 30px 28px 26px; gap: 8px;
+  border: 0; border-radius: 24px; color: #fff;
+  background: linear-gradient(160deg, #1d2d57, #0c1226); box-shadow: 0 30px 90px rgb(0 0 0 / 0.6), inset 0 0 0 1.5px rgb(255 255 255 / 0.14);
+  animation: rise 0.7s cubic-bezier(.2, 1.3, .4, 1);
+}
+.screen.over .card.end { background: linear-gradient(160deg, #4a0f14, #12060a); box-shadow: 0 30px 100px rgb(255 40 40 / 0.35), inset 0 0 0 2px #c2342f; animation: rise 0.7s cubic-bezier(.2, 1.3, .4, 1), shake 0.6s 0.7s; }
+.end-emoji { font-size: 64px; line-height: 1; animation: bob 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.5)); }
+.card.end h1 { margin-top: 2px; font-size: clamp(30px, 8vw, 46px); line-height: 1.05; letter-spacing: 3px; font-weight: 900; color: #ffd400; text-shadow: 0 0 24px rgb(255 212 0 / 0.55), 0 4px 0 rgb(0 0 0 / 0.35); }
+.screen.over .card.end h1 { color: #ff4b3a; text-shadow: 3px 0 0 rgb(40 140 255 / 0.7), -3px 0 0 rgb(255 255 255 / 0.5), 0 0 30px rgb(255 59 48 / 0.8); animation: glitch 3s 1.3s infinite; }
+.card.end .rank { margin: 2px 0 0; padding: 4px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; background: rgb(255 255 255 / 0.12); color: #ffe9a8; }
+.card.end .end-sub { max-width: 380px; margin: 6px 0 2px; font-size: 14px; line-height: 1.4; color: #cfd8ff; }
+.screen.over .card.end .end-sub { color: #ffc9c4; }
+.card.end .stars { display: flex; gap: 6px; margin: 4px 0; font-size: 40px; line-height: 44px; }
+.card.end .star { color: rgb(255 255 255 / 0.28); animation: starpop 0.5s cubic-bezier(.2, 2, .4, 1) backwards; }
+.card.end .star.on { color: #ffd400; text-shadow: 0 0 18px rgb(255 212 0 / 0.9); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin: 6px 0; }
+.tile { display: grid; gap: 4px; padding: 12px 6px; border-radius: 14px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); animation: rise 0.6s backwards; }
+.tile:nth-child(2) { animation-delay: 0.1s; }
+.tile:nth-child(3) { animation-delay: 0.2s; }
+.tile span { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: #9fb0e8; }
+.tile b { font-size: clamp(22px, 6vw, 30px); line-height: 1; font-variant-numeric: tabular-nums; }
+.newbest { padding: 6px 16px; border-radius: 999px; font-weight: 800; letter-spacing: 1px; color: #3b2600; background: linear-gradient(135deg, #ffd400, #ff9f1c); box-shadow: 0 0 22px rgb(255 212 0 / 0.6); animation: pop 0.5s 1.2s backwards, throb 1.4s 1.8s infinite; }
+.card.end .ask { margin-top: 6px; color: #9fb0e8; font-weight: 600; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+.card.end .choices button { border-radius: 999px; font-weight: 800; background: linear-gradient(#ff4d4d, #c4101f); box-shadow: 0 4px 0 #7d0610, 0 10px 24px rgb(255 40 40 / 0.4); }
+.card.end .choices .quit { background: rgb(255 255 255 / 0.1); color: #fff; border: 2px solid rgb(255 255 255 / 0.3); box-shadow: none; }
+.card.end .choices .quit:hover { background: rgb(255 255 255 / 0.2); }
+.screen.win .card.end .choices button:not(.quit) { background: linear-gradient(#3ddc84, #14994f); box-shadow: 0 4px 0 #0b6633, 0 10px 24px rgb(61 220 132 / 0.4); }
+@keyframes bob { 50% { transform: translateY(-8px) rotate(-4deg); } }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+@keyframes glitch { 0%, 90%, 100% { transform: none; } 93% { transform: translateX(-6px) skewX(8deg); } 96% { transform: translateX(6px) skewX(-8deg); } }
+@keyframes starpop { from { opacity: 0; transform: scale(0) rotate(-120deg); } }
+@keyframes throb { 50% { box-shadow: 0 0 36px rgb(255 212 0 / 0.95); } }
+.fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.fx span { position: absolute; width: var(--size); height: var(--size); }
+.fx.embers span { bottom: -12px; border-radius: 50%; background: #ff7a1a; box-shadow: 0 0 10px #ff7a1a; animation: ember linear infinite; }
+.fx.confetti span { top: -16px; border-radius: 2px; animation: confetti linear infinite; }
+@keyframes ember { to { transform: translate(40px, -110vh); opacity: 0; } }
+@keyframes confetti { to { transform: translate(60px, 110vh) rotate(720deg); } }
+
+/* ===== Small windows ===== */
+@media (max-width: 760px) {
+  .pill .lbl { display: none; }
+  .pill { padding: 6px 10px; }
+  .playbook { width: calc(100vw - 16px); }
+  .cards { width: 100%; }
+  .card-plan { flex: 1; width: auto; min-width: 0; padding: 6px 8px; }
+  .card-plan span { display: none; }
+  .undo { bottom: 74px; }
+  .alerts { top: 96px; width: min(230px, calc(100vw - 20px)); gap: 5px; }
+  .alert { padding: 7px 9px 9px; }
+  .alert .chips { display: none; }
+  .alert .a-icon { width: 30px; height: 30px; font-size: 16px; }
+  .hint { display: none; }
+}
+
+.pill[hidden] { display: none; }

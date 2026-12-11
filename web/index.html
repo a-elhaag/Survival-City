@@ -19,12 +19,12 @@
   <main id="app">
     <div id="view"></div>
     <div class="stats">
-      <div class="pill">Saved <span id="saved"></span></div>
-      <div class="pill">Incidents <span id="incidents"></span></div>
-      <div class="pill">Units <span id="units"></span></div>
+      <div class="pill saved"><i>🛟</i><span class="lbl">Saved</span> <b id="saved"></b></div>
+      <div class="pill inc"><i>🚨</i><span class="lbl">Incidents</span> <b id="incidents"></b></div>
+      <div class="pill unit"><i>🚒</i><span class="lbl">Units</span> <b id="units"></b></div>
       <div class="pill" id="time"></div>
       <div class="pill" id="hearts"></div>
-      <div class="pill">Score <span id="score"></span></div>
+      <div class="pill score"><i>⭐</i><span class="lbl">Score</span> <b id="score"></b></div>
       <div class="pill combo" id="combo" hidden></div>
     </div>
     <button class="menu sound" type="button" id="sound" aria-label="Sound on or off">🔊</button>
@@ -69,10 +69,19 @@
       </div>
     </div>
     <div class="screen" id="screen" hidden>
-      <div class="card">
+      <div class="fx" id="endfx"></div>
+      <div class="card end">
+        <div class="end-emoji" id="end-emoji">🏙️</div>
         <h1 id="title">Survival City</h1>
+        <p class="rank" id="rank"></p>
+        <p class="end-sub" id="end-sub"></p>
         <p class="stars" id="stars" hidden></p>
-        <p id="text">People are trapped! Send your teams and protect the city until night.</p>
+        <div class="tiles">
+          <div class="tile"><span>Score</span><b id="end-score">0</b></div>
+          <div class="tile"><span>People saved</span><b id="end-saved">0</b></div>
+          <div class="tile"><span>Time held</span><b id="end-time">0s</b></div>
+        </div>
+        <div class="newbest" id="newbest" hidden>🏆 NEW BEST SCORE!</div>
         <p class="ask" id="ask" hidden>What do you want to do?</p>
         <div class="choices">
           <button id="start" type="button">Start</button>
