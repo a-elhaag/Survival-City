@@ -1,5 +1,7 @@
 #pragma once
 
+#include "EmergencyCenter.h"
+
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -10,12 +12,7 @@
 #include <utility>
 #include <vector>
 
-enum class DisasterType
-{
-    Earthquake,
-    Fire,
-    Flood
-};
+// DisasterType lives in EmergencyCenter.h, so the sensor and the HQ share one definition.
 
 inline std::string toString(DisasterType type)
 {
@@ -179,10 +176,11 @@ public:
     }
 };
 
-class Police final : public DepartmentObserver
+// Named PoliceStation because Police is already the unit type in UnitFactory.h.
+class PoliceStation final : public DepartmentObserver
 {
 public:
-    Police()
+    PoliceStation()
         : DepartmentObserver("Police")
     {
     }

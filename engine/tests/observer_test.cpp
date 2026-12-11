@@ -11,7 +11,7 @@ int main()
     DisasterSensor sensor;
     auto hospital = std::make_shared<Hospital>();
     auto fireStation = std::make_shared<FireStation>();
-    auto police = std::make_shared<Police>();
+    auto police = std::make_shared<PoliceStation>();
     auto eventStream = std::make_shared<EventStreamObserver>();
 
     sensor.attach(hospital);
