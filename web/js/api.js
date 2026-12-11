@@ -1,7 +1,6 @@
 // Game rules and fake data. Swap the incident and unit parts for the C++ engine later.
 const DISTRICTS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 const GAME_TIME = 120;
-const PEOPLE = 3;
 const MAX_INCIDENTS = 3;
 const STAR_SCORES = [90, 240, 420];
 let nextId = 0;
@@ -44,6 +43,7 @@ function reset(phase) {
     combo: 0,
     garage: startingUnits(),
     incidents: [],
+    plan: "nearest",
     orders: [], // Command history: every dispatch, newest last
   });
   spawnIn = 0.5;
@@ -87,6 +87,7 @@ function spawn() {
     type,
     total,
     left: total,
+    people: 3 + Math.floor(Math.random() * 4), // 3 to 6 people trapped
     assigned: false,
   });
 }
@@ -121,6 +122,7 @@ export const canHelp = (district) =>
 
 export function sendTeam(district) {
   const incident = state.incidents.find((item) => item.district === district);
+  incident.onPlan = rescueOrder()[0] === incident; // did the player follow the playbook?
   incident.assigned = true; // the countdown stops once help is coming
   // Command: the order remembers which units it sent, so it can be undone later.
   incident.crew = Object.keys(KIND).map(freeOf);
@@ -134,10 +136,10 @@ export function rescued(incident) {
   const quick = incident.left > incident.total / 2;
   state.combo = quick ? Math.min(state.combo + 1, 3) : 1;
   const bonus = equipmentBonus(incident);
-  const points = PEOPLE * 10 * state.combo + bonus.reduce((sum, [, extra]) => sum + extra, 0);
+  const points = incident.people * 10 * state.combo + bonus.reduce((sum, [, extra]) => sum + extra, 0);
   incident.bonus = bonus;
   state.score += points;
-  state.saved += PEOPLE;
+  state.saved += incident.people;
   state.incidents = state.incidents.filter((item) => item !== incident);
   return points;
 }
@@ -153,6 +155,7 @@ function equipmentBonus(incident) {
   const bonus = [];
   if (carried.includes(NEEDS[incident.type])) bonus.push([NEEDS[incident.type], 10]);
   if (carried.includes("Medical Kit")) bonus.push(["Medical Kit", 5]);
+  if (incident.onPlan) bonus.push(["Playbook", 10]);
   return bonus;
 }
 
@@ -169,3 +172,15 @@ export function undoLast() {
   incident.crew = null;
   return incident;
 }
+
+// Strategy: each plan is one way to sort the waiting incidents. Swapping the plan swaps the sort.
+const FROM_HQ = { D1: 17, D2: 30, D3: 26, D4: 36, D5: 26, D6: 12 }; // distance from the HQ, in city units
+export const PLANS = {
+  nearest: { name: "Nearest First", note: "Closest to HQ", sort: (x, y) => FROM_HQ[x.district] - FROM_HQ[y.district] },
+  critical: { name: "Most Critical First", note: "Least time left", sort: (x, y) => x.left - y.left },
+  largest: { name: "Largest Group First", note: "Most people trapped", sort: (x, y) => y.people - x.people },
+};
+export const rescueOrder = () => state.incidents.filter((incident) => !incident.assigned).sort(PLANS[state.plan].sort);
+export const setPlan = (key) => {
+  if (PLANS[key]) state.plan = key;
+};
