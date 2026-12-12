@@ -88,4 +88,6 @@ private:
     std::mutex simulateMutex_; // one disaster is created at a time
 };
 
-void registerRoutes(httplib::Server& http, Server& app);
+// allowedOrigin: one extra website (for example https://name.github.io) that may use the server.
+// Empty keeps the server local-only.
+void registerRoutes(httplib::Server& http, Server& app, const std::string& allowedOrigin = "");
