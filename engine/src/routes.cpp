@@ -90,6 +90,7 @@ std::string unitJson(const UnitInfo& unit) {
     std::ostringstream out;
     out << "{\"id\":" << quote(unit.id) << ",\"type\":" << quote(unit.type)
         << ",\"description\":" << quote(unit.description) << ",\"upgrades\":" << quoteAll(upgradesOf(unit.description))
+        << ",\"capabilities\":" << quoteAll(unit.capabilities)
         << ",\"busy\":" << (unit.incident ? "true" : "false")
         << ",\"incident\":" << (unit.incident ? quote(*unit.incident) : "null") << "}";
     return out.str();
@@ -164,6 +165,7 @@ std::string disasterEventJson(Server& app, const Disaster& disaster) {
     }
     std::vector<std::string> notified, reactions;
     for (const auto& department : app.departments) {
+        if (!app.sensor.isAttached(department)) continue; // a detached listener does not react
         notified.push_back(department->department());
         reactions.push_back(department->department() + ": " + department->reaction(disaster, people));
     }

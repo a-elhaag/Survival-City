@@ -6,30 +6,35 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 class Unit {
 public:
     virtual ~Unit() = default;
     virtual std::string type() const = 0;
     virtual std::string description() const = 0;
+    virtual std::vector<std::string> capabilities() const { return {}; } // what the unit can do
 };
 
 class Ambulance final : public Unit {
 public:
     std::string type() const override { return "Ambulance"; }
     std::string description() const override { return "Ambulance"; }
+    std::vector<std::string> capabilities() const override { return {"Carry the injured"}; }
 };
 
 class FireTruck final : public Unit {
 public:
     std::string type() const override { return "FireTruck"; }
     std::string description() const override { return "Fire Truck"; }
+    std::vector<std::string> capabilities() const override { return {"Fight fires"}; }
 };
 
 class Police final : public Unit {
 public:
     std::string type() const override { return "Police"; }
     std::string description() const override { return "Police"; }
+    std::vector<std::string> capabilities() const override { return {"Secure the area"}; }
 };
 
 class RescueGarage {

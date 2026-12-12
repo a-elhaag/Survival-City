@@ -29,6 +29,7 @@ struct UnitInfo {
     std::string type;                        // Unit::type()
     std::string description;                 // Unit::description(), e.g. "Ambulance + Oxygen"
     std::optional<std::string> incident;     // incident id, if dispatched
+    std::vector<std::string> capabilities;   // Unit::capabilities()
 };
 
 struct StateSnapshot {
@@ -159,7 +160,7 @@ public:
         std::lock_guard<std::mutex> guard(mutex_);
         StateSnapshot state;
         for (const auto& record : units_) {
-            state.units.push_back(UnitInfo{record.id, record.unit->type(), record.unit->description(), record.incident});
+            state.units.push_back(UnitInfo{record.id, record.unit->type(), record.unit->description(), record.incident, record.unit->capabilities()});
             if (!record.incident) ++state.unitsAvailable;
         }
         state.incidents = incidents_;

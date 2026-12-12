@@ -39,6 +39,7 @@ int main()
 
     assert(sensor.detach(fireStation));
     assert(!sensor.detach(fireStation));
+    assert(sensor.isAttached(hospital) && !sensor.isAttached(fireStation));
 
     const Disaster fire{
         DisasterType::Fire,
