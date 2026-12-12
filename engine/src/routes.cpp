@@ -364,23 +364,26 @@ std::optional<Disaster> Server::simulate() {
 
 // ---- the routes ----
 
-void registerRoutes(httplib::Server& http, Server& app) {
+void registerRoutes(httplib::Server& http, Server& app, const std::string& allowedOrigin) {
     http.new_task_queue = [] { return new httplib::ThreadPool(kWorkers); };
     http.set_payload_max_length(kMaxBody);
 
     // Refuses other websites: they must not change the game, even if they cannot read the answer.
-    // The Host check stops a foreign name that was pointed at 127.0.0.1.
-    http.set_pre_routing_handler([](const httplib::Request& req, httplib::Response& res) {
-        const bool foreignOrigin = req.has_header("Origin") && !localOrigin(req.get_header_value("Origin"));
-        if (!foreignOrigin && localHost(req.get_header_value("Host"))) return httplib::Server::HandlerResponse::Unhandled;
-        send(res, 403, errorJson("Only the local game may use this server"));
+    // Local only: the Host check stops a foreign name that was pointed at 127.0.0.1.
+    // With allowedOrigin set (a public deploy) the Host is the hosting name, so only the Origin is checked.
+    const bool isPublic = !allowedOrigin.empty();
+    const auto trusted = [allowedOrigin](const std::string& origin) { return localOrigin(origin) || (!allowedOrigin.empty() && origin == allowedOrigin); };
+    http.set_pre_routing_handler([isPublic, trusted](const httplib::Request& req, httplib::Response& res) {
+        const bool foreignOrigin = req.has_header("Origin") && !trusted(req.get_header_value("Origin"));
+        if (!foreignOrigin && (isPublic || localHost(req.get_header_value("Host")))) return httplib::Server::HandlerResponse::Unhandled;
+        send(res, 403, errorJson("Only the game page may use this server"));
         return httplib::Server::HandlerResponse::Handled;
     });
 
-    // The page may come from another local port (for example the static server on :8123).
-    http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
+    // The page may come from another local port (for example the static server on :8123), or the allowed site.
+    http.set_post_routing_handler([trusted](const httplib::Request& req, httplib::Response& res) {
         std::string origin = req.get_header_value("Origin");
-        if (localOrigin(origin)) {
+        if (trusted(origin)) {
             res.set_header("Access-Control-Allow-Origin", origin);
             res.set_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
             res.set_header("Access-Control-Allow-Headers", "Content-Type");

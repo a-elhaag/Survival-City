@@ -5,7 +5,7 @@ import * as game from "./api.js";
 
 // Which engine? ?engine=http://host:port uses that server. Otherwise the page asks the address it came from:
 // if the C++ server answers /api/state there, the game plays on the real server. If not, the fake game runs.
-const PARAM = new URLSearchParams(location.search).get("engine");
+const PARAM = new URLSearchParams(location.search).get("engine") || window.SURVIVAL_ENGINE || null;
 let REAL = PARAM; // a base URL, "" for the same address, or null for the fake engine
 export const ready = (async () => {
   if (REAL === null) {
