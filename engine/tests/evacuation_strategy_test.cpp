@@ -30,7 +30,7 @@ int main() {
 
     EvacuationContext context;
     assert(context.planName() == "NearestFirst"); // default plan
-    assert(ids(context.prioritize(incidents)) == "I2 I1 I3 I4 ");
+    assert(ids(context.prioritize(incidents)) == "I1 I3 I2 I4 ");
 
     context.setPlan(std::make_unique<MostCriticalFirst>());
     assert(context.planName() == "MostCriticalFirst");

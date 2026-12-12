@@ -3,6 +3,8 @@
 #include "EmergencyCenter.h"
 
 #include <algorithm>
+#include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -21,10 +23,12 @@ public:
 
 // Concrete strategies: each one is a complete ordering algorithm.
 class NearestFirst final : public EvacuationStrategy {
-    // Road distance from HQ. Must match the city map.
+    // Distance from HQ in city units. Must match the game's map (FROM_HQ in web/js/api.js).
     static int distance(const std::string& district) {
-        if (district == "D2" || district == "D5") return 1;
-        return 2;
+        static const std::map<std::string, int> fromHq{
+            {"D1", 17}, {"D2", 30}, {"D3", 26}, {"D4", 36}, {"D5", 26}, {"D6", 12}};
+        auto found = fromHq.find(district);
+        return found == fromHq.end() ? std::numeric_limits<int>::max() : found->second; // unknown: last
     }
 
 public:

@@ -48,6 +48,21 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // The library's default lets a second server share the port; each would hold its own game.
+    http.set_socket_options([](socket_t sock) {
+        int yes = 1;
+#ifdef _WIN32
+        const int option = SO_EXCLUSIVEADDRUSE;
+#else
+        const int option = SO_REUSEADDR; // allows a quick restart, not a second listener
+#endif
+        setsockopt(sock, SOL_SOCKET, option, reinterpret_cast<const char*>(&yes), sizeof(yes));
+    });
+    if (!http.bind_to_port("127.0.0.1", port)) { // local only: nobody else on the network can reach it
+        std::cerr << "Could not listen on port " << port << "\n";
+        return 1;
+    }
+
     running = &http;
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
@@ -64,11 +79,11 @@ int main(int argc, char** argv) {
 
     std::cout << "Survival City server on http://127.0.0.1:" << port << "/"
               << (interval > 0 ? ", a disaster every " + std::to_string(interval) + " s" : ", timer off") << std::endl;
-    bool ok = http.listen("127.0.0.1", port); // local only: nobody else on the network can reach it
+    bool ok = http.listen_after_bind();
     stopping = true;
     timer.join();
     if (!ok) {
-        std::cerr << "Could not listen on port " << port << "\n";
+        std::cerr << "The server stopped unexpectedly\n";
         return 1;
     }
     return 0;

@@ -4,6 +4,7 @@
 #include "../third_party/httplib.h"
 
 #include <algorithm>
+#include <set>
 #include <sstream>
 #include <thread>
 
@@ -156,31 +157,57 @@ std::optional<std::string> planFor(const std::string& name) {
     return std::nullopt;
 }
 
-std::string disasterEventJson(const Disaster& disaster) {
+std::string disasterEventJson(Server& app, const Disaster& disaster) {
+    int people = 0;
+    for (const auto& incident : app.center.activeIncidents()) {
+        if (incident.district == disaster.district) people = incident.peopleAtRisk;
+    }
+    std::vector<std::string> notified, reactions;
+    for (const auto& department : app.departments) {
+        notified.push_back(department->department());
+        reactions.push_back(department->department() + ": " + department->reaction(disaster, people));
+    }
     return "{\"kind\":\"disaster\",\"text\":" + quote(disaster.description) + ",\"district\":" + quote(disaster.district) +
-           ",\"type\":" + quote(typeName(disaster.type)) +
-           ",\"notified\":[\"Hospital\",\"Fire Station\",\"Police\"],\"reactions\":[" +
-           quote("Hospital: preparing beds for " + disaster.district) + "," + quote("Fire Station: trucks on standby") + "," +
-           quote("Police: securing " + disaster.district) + "]}";
+           ",\"type\":" + quote(typeName(disaster.type)) + ",\"people\":" + std::to_string(people) +
+           ",\"notified\":" + quoteAll(notified) + ",\"reactions\":" + quoteAll(reactions) + "}";
 }
 
 std::string entryJson(const LogEntry& entry) {
     return "{\"id\":" + std::to_string(entry.id) + ",\"kind\":" + quote(entry.kind) + ",\"text\":" + quote(entry.text) +
-           ",\"at\":" + std::to_string(entry.seconds) + "}";
+           ",\"at\":" + std::to_string(entry.seconds) +
+           (entry.district.empty() ? "" : ",\"district\":" + quote(entry.district)) + "}";
+}
+
+// "localhost" or "127.0.0.1", alone or followed by ":port". Nothing else.
+bool localHost(const std::string& host) {
+    for (const std::string name : {"localhost", "127.0.0.1"}) {
+        if (host == name) return true;
+        if (host.size() > name.size() + 1 && host.compare(0, name.size() + 1, name + ":") == 0 &&
+            host.find_first_not_of("0123456789", name.size() + 1) == std::string::npos) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool localOrigin(const std::string& origin) {
-    return origin.rfind("http://localhost", 0) == 0 || origin.rfind("http://127.0.0.1", 0) == 0;
+    const std::string scheme = "http://";
+    return origin.rfind(scheme, 0) == 0 && localHost(origin.substr(scheme.size()));
 }
+
+constexpr std::size_t kMaxUnits = 15;
+constexpr std::size_t kWorkers = 64;       // threads that answer requests
+constexpr int kMaxStreams = 32;            // each open event stream keeps one worker busy
+constexpr std::size_t kMaxBody = 16 * 1024;
 
 } // namespace
 
 // ---- ActionLog ----
 
-void ActionLog::add(const std::string& kind, const std::string& text) {
+void ActionLog::add(const std::string& kind, const std::string& text, const std::string& district) {
     std::lock_guard<std::mutex> guard(mutex_);
     long long seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started_).count();
-    entries_.push_back(LogEntry{entries_.size() + 1, kind, text, seconds});
+    entries_.push_back(LogEntry{entries_.size() + 1, kind, text, seconds, district});
 }
 
 std::vector<LogEntry> ActionLog::all() const {
@@ -240,24 +267,22 @@ int Server::roll(int lo, int hi) {
 
 Server::Server()
     : center(EmergencyCenter::getInstance()),
-      hospital(std::make_shared<Hospital>()),
-      fireStation(std::make_shared<FireStation>()),
-      police(std::make_shared<PoliceStation>()),
+      departments{std::make_shared<Hospital>(), std::make_shared<FireStation>(), std::make_shared<PoliceStation>()},
       stream(std::make_shared<EventStreamObserver>()) {
     // "A new listener is one new class and one attach() call."
-    sensor.attach(hospital);
-    sensor.attach(fireStation);
-    sensor.attach(police);
+    for (const auto& department : departments) sensor.attach(department);
     sensor.attach(std::make_shared<IncidentObserver>(*this));
     sensor.attach(std::make_shared<LogObserver>(log));
     sensor.attach(stream);
 }
 
 std::string Server::addUnit(const std::string& type, const std::vector<std::string>& upgrades, bool announce) {
+    std::set<std::string> seen;
     for (const auto& name : upgrades) {
         if (name != "Oxygen" && name != "Heavy Tools" && name != "Medical Kit") {
             throw std::invalid_argument("Unknown equipment: " + name);
         }
+        if (!seen.insert(name).second) throw std::invalid_argument("Equipment listed twice: " + name);
     }
     // Factory builds the bare unit; each upgrade then wraps it, in the order given.
     RescueGarage::EquipUnit equip = [&](std::unique_ptr<Unit> unit) {
@@ -277,6 +302,7 @@ std::string Server::addUnit(const std::string& type, const std::vector<std::stri
 
 void Server::newGame() {
     std::lock_guard<std::mutex> guard(mutex);
+    std::lock_guard<std::mutex> noNewDisasters(simulateMutex_);
     for (const auto& incident : center.activeIncidents()) center.resolveIncident(incident.id);
     for (const auto& unit : center.snapshot().units) center.removeUnit(unit.id);
     assignments.clear();
@@ -289,6 +315,8 @@ void Server::newGame() {
 }
 
 std::optional<Disaster> Server::simulate() {
+    // Picking a district and reporting it must be one step: the timer and requests run in parallel.
+    std::lock_guard<std::mutex> guard(simulateMutex_);
     std::vector<std::string> free;
     for (const char* district : {"D1", "D2", "D3", "D4", "D5", "D6"}) {
         bool taken = false;
@@ -316,6 +344,18 @@ std::optional<Disaster> Server::simulate() {
 // ---- the routes ----
 
 void registerRoutes(httplib::Server& http, Server& app) {
+    http.new_task_queue = [] { return new httplib::ThreadPool(kWorkers); };
+    http.set_payload_max_length(kMaxBody);
+
+    // Refuses other websites: they must not change the game, even if they cannot read the answer.
+    // The Host check stops a foreign name that was pointed at 127.0.0.1.
+    http.set_pre_routing_handler([](const httplib::Request& req, httplib::Response& res) {
+        const bool foreignOrigin = req.has_header("Origin") && !localOrigin(req.get_header_value("Origin"));
+        if (!foreignOrigin && localHost(req.get_header_value("Host"))) return httplib::Server::HandlerResponse::Unhandled;
+        send(res, 403, errorJson("Only the local game may use this server"));
+        return httplib::Server::HandlerResponse::Handled;
+    });
+
     // The page may come from another local port (for example the static server on :8123).
     http.set_post_routing_handler([](const httplib::Request& req, httplib::Response& res) {
         std::string origin = req.get_header_value("Origin");
@@ -332,7 +372,8 @@ void registerRoutes(httplib::Server& http, Server& app) {
 
     // POST /api/units  (Factory + Decorator + Singleton)
     http.Post("/api/units", [&](const httplib::Request& req, httplib::Response& res) {
-        if (app.center.snapshot().units.size() >= 15) return send(res, 400, errorJson("The garage is full"));
+        std::lock_guard<std::mutex> guard(app.mutex); // the limit check and the new unit are one step
+        if (app.center.snapshot().units.size() >= kMaxUnits) return send(res, 400, errorJson("The garage is full"));
         try {
             std::string id = app.addUnit(jsonString(req.body, "type"), jsonStrings(req.body, "upgrades"));
             for (const auto& unit : app.center.snapshot().units) {
@@ -382,16 +423,12 @@ void registerRoutes(httplib::Server& http, Server& app) {
         for (const auto& id : chosen) {
             auto& assignment = app.assignments[id];
             if (!assignment) assignment = std::make_shared<DispatchAssignment>();
-            if (!app.orders.issue(std::make_unique<DispatchCommand>(assignment, incident->id))) continue;
-            if (!app.center.assignUnit(id, incident->id)) {
-                app.orders.undoLast();
-                continue;
-            }
+            if (!app.orders.issue(std::make_unique<DispatchCommand>(assignment, incident->id, app.center, id))) continue;
             group.push_back({id, incident->id});
         }
         if (group.empty()) return send(res, 409, errorJson("The order could not be issued"));
         app.groups.push_back(group);
-        app.log.add("dispatch", "Team sent to " + incident->district);
+        app.log.add("dispatch", "Team sent to " + incident->district, incident->district);
 
         std::ostringstream out;
         out << "{\"incident\":" << incidentJson(*findIncident(app, incident->id)) << ",\"units\":[";
@@ -416,12 +453,12 @@ void registerRoutes(httplib::Server& http, Server& app) {
             app.groups.pop_back();
             bool reversed = false;
             for (auto it = group.rbegin(); it != group.rend(); ++it) {
-                if (app.orders.undoLast() && app.center.releaseUnit(it->unitId)) reversed = true;
+                if (app.orders.undoLast()) reversed = true;
             }
             if (!reversed) continue; // that rescue is already over; try the one before
             std::string incidentId = group.front().incidentId;
             auto incident = findIncident(app, incidentId);
-            app.log.add("undo", "Order to " + (incident ? incident->district : incidentId) + " undone");
+            app.log.add("undo", "Order to " + (incident ? incident->district : incidentId) + " undone", incident ? incident->district : "");
             return send(res, 200, "{\"incident\":" + (incident ? incidentJson(*incident) : "null") + "}");
         }
         send(res, 409, errorJson("No order to undo"));
@@ -459,7 +496,7 @@ void registerRoutes(httplib::Server& http, Server& app) {
             app.center.releaseUnit(unit.id);
         }
         app.center.resolveIncident(id);
-        app.log.add("rescue", incident->district + ": " + std::to_string(incident->peopleAtRisk) + " saved");
+        app.log.add("rescue", incident->district + ": " + std::to_string(incident->peopleAtRisk) + " saved", incident->district);
         send(res, 200, "{\"resolved\":" + quote(id) + "}");
     });
 
@@ -482,7 +519,7 @@ void registerRoutes(httplib::Server& http, Server& app) {
             app.center.releaseUnit(unit.id);
         }
         app.center.resolveIncident(id);
-        app.log.add("lost", "Too late in " + incident->district);
+        app.log.add("lost", "Too late in " + incident->district, incident->district);
         send(res, 200, "{\"expired\":" + quote(id) + "}");
     });
 
@@ -498,7 +535,12 @@ void registerRoutes(httplib::Server& http, Server& app) {
     });
 
     // GET /api/events  (Observer): live events as Server-Sent Events.
-    http.Get("/api/events", [&](const httplib::Request&, httplib::Response& res) {
+    auto streams = std::make_shared<std::atomic<int>>(0);
+    http.Get("/api/events", [&app, streams](const httplib::Request&, httplib::Response& res) {
+        if (++*streams > kMaxStreams) {
+            --*streams;
+            return send(res, 503, errorJson("Too many open game windows"));
+        }
         struct Cursor {
             std::uint64_t disasters = 0;
             std::uint64_t actions = 0;
@@ -514,7 +556,7 @@ void registerRoutes(httplib::Server& http, Server& app) {
             std::string chunk;
             for (const auto& event : app.stream->waitForEventsAfter(cursor->disasters, std::chrono::milliseconds(250))) {
                 cursor->disasters = event.sequence;
-                chunk += "data: " + disasterEventJson(event.disaster) + "\n\n";
+                chunk += "data: " + disasterEventJson(app, event.disaster) + "\n\n";
             }
             // One look at the log, so nothing added in between is skipped.
             for (const auto& entry : app.log.all()) {
@@ -527,6 +569,6 @@ void registerRoutes(httplib::Server& http, Server& app) {
                 cursor->quiet = 0;
             }
             return chunk.empty() || sink.write(chunk.data(), chunk.size());
-        });
+        }, [streams](bool) { --*streams; });
     });
 }

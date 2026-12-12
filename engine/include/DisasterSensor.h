@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cstddef>
+#include <exception>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -117,7 +119,15 @@ private:
 
         for (const auto& observer : observers)
         {
-            observer->update(disaster);
+            // One failing listener must not keep the others from hearing about the disaster.
+            try
+            {
+                observer->update(disaster);
+            }
+            catch (const std::exception& error)
+            {
+                std::cerr << "A disaster listener failed: " << error.what() << "\n";
+            }
         }
     }
 
@@ -140,6 +150,9 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         notifications_.push_back(disaster);
     }
+
+    // What this department does about a disaster, in the words shown to the player.
+    virtual std::string reaction(const Disaster& disaster, int people) const = 0;
 
     const std::string& department() const
     {
@@ -165,6 +178,11 @@ public:
         : DepartmentObserver("Hospital")
     {
     }
+
+    std::string reaction(const Disaster&, int people) const override
+    {
+        return "preparing beds for " + std::to_string(people) + " people";
+    }
 };
 
 class FireStation final : public DepartmentObserver
@@ -173,6 +191,11 @@ public:
     FireStation()
         : DepartmentObserver("Fire Station")
     {
+    }
+
+    std::string reaction(const Disaster& disaster, int) const override
+    {
+        return disaster.type == DisasterType::Earthquake ? "heavy rescue crews ready" : "trucks on standby";
     }
 };
 
@@ -183,5 +206,10 @@ public:
     PoliceStation()
         : DepartmentObserver("Police")
     {
+    }
+
+    std::string reaction(const Disaster& disaster, int) const override
+    {
+        return "securing " + disaster.district;
     }
 };
