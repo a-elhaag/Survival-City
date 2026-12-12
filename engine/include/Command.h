@@ -1,5 +1,7 @@
 #pragma once
 
+#include "EmergencyCenter.h"
+
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -43,11 +45,20 @@ class DispatchCommand final : public Command {
     std::shared_ptr<DispatchAssignment> unit_;
     // Identity distinguishes successive dispatches, even to the same incident.
     std::shared_ptr<const std::string> dispatch_;
+    EmergencyCenter* hq_ = nullptr; // when set, the order also moves the unit at HQ
+    std::string unitId_;
 
 public:
     DispatchCommand(std::shared_ptr<DispatchAssignment> unit, std::string incidentId)
         : unit_(std::move(unit)), dispatch_(std::make_shared<const std::string>(std::move(incidentId))) {
         if (!unit_ || dispatch_->empty()) throw std::invalid_argument("Dispatch requires a unit and incident ID");
+    }
+    // Carries the order out at HQ too, so execute() and undo() keep HQ and the record in step.
+    DispatchCommand(std::shared_ptr<DispatchAssignment> unit, std::string incidentId,
+                    EmergencyCenter& hq, std::string unitId)
+        : DispatchCommand(std::move(unit), std::move(incidentId)) {
+        hq_ = &hq;
+        unitId_ = std::move(unitId);
     }
     DispatchCommand(const DispatchCommand&) = delete;
     DispatchCommand& operator=(const DispatchCommand&) = delete;
@@ -55,6 +66,7 @@ public:
     bool execute() override {
         std::lock_guard<std::mutex> guard(unit_->mutex_);
         if (unit_->incident_) return false;
+        if (hq_ && !hq_->assignUnit(unitId_, *dispatch_)) return false;
         unit_->incident_ = dispatch_;
         return true;
     }
@@ -62,6 +74,7 @@ public:
     bool undo() override {
         std::lock_guard<std::mutex> guard(unit_->mutex_);
         if (unit_->incident_ != dispatch_) return false;
+        if (hq_ && !hq_->releaseUnit(unitId_)) return false;
         unit_->incident_.reset();
         return true;
     }
