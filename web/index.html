@@ -44,8 +44,14 @@
     </aside>
     <aside class="garage" id="garage" hidden>
       <h2>Garage</h2>
+      <p class="about">Add vehicles so you have more teams to send. You give them equipment on the district's card.</p>
       <div class="build" id="build"></div>
-      <ul id="fleet"></ul>
+      <p class="said" id="said" role="status"></p>
+      <table class="fleet">
+        <thead><tr><th>Vehicle</th><th>At home</th><th>Out</th></tr></thead>
+        <tbody id="fleet"></tbody>
+      </table>
+      <p class="total" id="total"></p>
       <h2 class="log-title">Event log</h2>
       <ol class="log" id="log"></ol>
     </aside>
