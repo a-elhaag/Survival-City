@@ -1,15 +1,14 @@
-import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
+import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, waitingAt, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
 import { request, subscribe, ready } from "./engine.js";
 import { sound } from "./sound.js";
+import { createChooser } from "./chooser.js";
 
 const $ = (id) => document.getElementById(id);
-// Pressing a building asks for help. Waiting calls are served by priority (the current playbook),
-// so the neediest place always gets the next free team, and the pressed one follows.
-const requested = new Set();
-const canRequest = (district) => state.phase === "playing" && !paused && !requested.has(district) &&
-  state.incidents.some((incident) => incident.district === district && !incident.assigned);
+// Pressing a district with a call opens the card where the player picks the team.
+const canRequest = (district) => !paused && Boolean(waitingAt(district));
 const city = createCity($("view"), { canHelp: canRequest, onBuildingClick });
+const chooser = createChooser($("app"), { onSend: dispatchTo });
 let last = null;
 
 function set(id, text) {
@@ -41,10 +40,11 @@ function render() {
       ...incident,
       danger,
       seconds: Math.max(0, Math.ceil(incident.left)),
-      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} ${requested.has(incident.district) ? "Team coming" : "Help!"} · ${incident.people} trapped`,
+      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} Help! · ${incident.people} trapped`,
       urgent: !incident.assigned && danger > 0.65,
     };
   }));
+  chooser.update();
 }
 
 // Strategy: three playbook cards. The chosen one lifts, and the rescue order re-sorts.
@@ -184,7 +184,6 @@ function drawGarage() {
         console.warn(error.message);
       }
       drawGarage();
-      serve(); // the new unit may complete a team for a waiting call
       render();
     }),
   );
@@ -216,7 +215,7 @@ function showSplash(event) {
   let sub = event.text;
   if (event.kind === "disaster") {
     const people = event.people ?? state.incidents.find((item) => item.district === event.district)?.people;
-    sub = `DISTRICT ${event.district}${people ? ` · ${people} TRAPPED` : ""}`;
+    sub = `${event.severe ? "SEVERE · " : ""}DISTRICT ${event.district}${people ? ` · ${people} TRAPPED` : ""}`;
   } else if (event.kind === "lost") {
     sub = `${event.district ?? "A DISTRICT"} WAS LOST`.toUpperCase();
   } else {
@@ -293,46 +292,26 @@ function drawLog() {
 }
 
 function onBuildingClick(district) {
-  requested.add(district);
-  render();
-  serve();
+  chooser.open(district);
 }
 
-// Sends free teams to waiting calls. The highest priority incident always goes first,
-// even if the player pressed a different building; the pressed ones follow in priority order.
-// `recalled` is a district whose order was just undone: the freed team must not go straight back there.
-async function serve(recalled) {
-  if (serving) return;
-  serving = true;
-  const queue = () => rescueOrder().filter((incident) => incident.district !== recalled);
-  while (requested.size && canHelp(queue()[0]?.district)) {
-    const next = queue()[0];
-    if (next.district !== [...requested][0] && !requested.has(next.district)) {
-      city.popup(next.district, "Most in need: going first");
-    }
-    requested.delete(next.district);
-    await dispatchTo(next.district);
-  }
-  for (const district of [...requested]) {
-    if (!state.incidents.some((incident) => incident.district === district && !incident.assigned)) requested.delete(district);
-  }
-  serving = false;
-}
-let serving = false;
-
-async function dispatchTo(district) {
+async function dispatchTo(district, team) {
   let sent;
   try {
-    sent = await request("POST", "/api/dispatch", { district }); // Command: the order is stored
+    sent = await request("POST", "/api/dispatch", { district, team }); // Command: the order is stored
   } catch (error) {
-    console.warn(error.message);
+    city.popup(district, error.message, true);
     return;
   }
   const incident = state.incidents.find((item) => item.id === sent.incident.id);
   render();
   drawGarage();
   const upgrades = {};
-  sent.units.forEach((unit) => (upgrades[unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase()] = unit.upgrades));
+  for (const unit of sent.units) {
+    const kind = unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase();
+    if (kind in upgrades) upgrades.extra = kind; // a severe call: a second vehicle of this kind follows
+    else upgrades[kind] = unit.upgrades;
+  }
   city.rescue(district, upgrades, {
     onRescued() {
       const points = rescued(incident);
@@ -344,7 +323,6 @@ async function dispatchTo(district) {
       teamHome(incident.crew);
       render();
       drawGarage();
-      serve(); // a team is free again: the next waiting call goes
     },
   });
   render();
@@ -367,7 +345,6 @@ $("undo").addEventListener("click", async () => {
   }
   render();
   drawGarage();
-  serve(undone.incident.district); // the team is free again for the calls still waiting
 });
 
 // Best score is kept in this browser only (the first page shows it too).
@@ -378,7 +355,7 @@ function begin() {
   setPaused(false);
   sound.music(true);
   city.reset();
-  requested.clear();
+  chooser.close();
   startGame();
   drawGarage();
   $("screen").hidden = true;
@@ -418,6 +395,7 @@ let paused = false;
 function setPaused(on) {
   if (on === paused || (on && state.phase !== "playing")) return;
   paused = on;
+  if (on) chooser.close();
   city.pause(on);
   sound.pause(on);
   $("paused").hidden = !on;
@@ -428,7 +406,8 @@ $("pause").addEventListener("click", (event) => { event.stopPropagation(); setPa
 $("resume").addEventListener("click", () => setPaused(false));
 $("pause-exit").addEventListener("click", () => { location.href = startPage(); });
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" || event.key.toLowerCase() === "p") setPaused(!paused);
+  if (event.key === "Escape" && chooser.isOpen()) chooser.close();
+  else if (event.key === "Escape" || event.key.toLowerCase() === "p") setPaused(!paused);
 });
 
 function frame(now) {

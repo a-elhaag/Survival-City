@@ -12,6 +12,19 @@ export const UNIT_TYPES = { Ambulance: "Ambulance", FireTruck: "Fire Truck", Pol
 export const UPGRADES = ["Oxygen", "Heavy Tools", "Medical Kit"];
 const MAX_UNITS = 15;
 
+// What a call asks for: a unit type, optionally "+" one piece of equipment.
+// The C++ server keeps the same table in engine/include/Needs.h.
+export function needsFor(type, severe) {
+  const truck = type === "Earthquake" ? "FireTruck+Heavy Tools" : "FireTruck+Oxygen";
+  const needs = ["Police", severe ? "Ambulance+Medical Kit" : "Ambulance", truck];
+  // A severe call takes one more vehicle: more police for a flood, a second truck otherwise.
+  if (severe) needs.push(type === "Flood" ? "Police" : truck);
+  return needs;
+}
+export const teamMatches = (team, needs) => [...team].sort().join() === [...needs].sort().join();
+// Seconds a new call waits: time to choose a team, and more for a severe one.
+const timeFor = (severe) => 48 - 14 * pressure() + (severe ? 20 : 0);
+
 export function buildUnit(type, upgrades = []) {
   if (!UNIT_TYPES[type] || state.garage.length >= MAX_UNITS) return null;
   // Decorator: each chosen upgrade wraps the unit, in the order picked.
@@ -79,7 +92,7 @@ export function adoptServer(server) {
   });
   const have = new Map(state.incidents.map((incident) => [incident.id, incident]));
   state.incidents = server.incidents.filter((item) => !gone.has(item.id)).map((item) => {
-    const incident = have.get(item.id) ?? { id: item.id, district: item.district, type: item.type, people: item.people, total: 38 - 14 * pressure(), assigned: false };
+    const incident = have.get(item.id) ?? { id: item.id, district: item.district, type: item.type, people: item.people, severe: item.severe, needs: item.needs, total: timeFor(item.severe), assigned: false };
     if (!have.has(item.id)) incident.left = incident.total;
     incident.assigned = item.assigned;
     return incident;
@@ -145,11 +158,7 @@ export const dayName = () =>
   [[0.25, "🌅 Morning"], [0.6, "☀️ Noon"], [0.85, "🌇 Evening"], [Infinity, "🌙 Night"]]
     .find(([until]) => dayProgress() < until)[1];
 // Free units are the ones sitting in the garage (not out on a mission).
-const KIND = { Police: "police", Ambulance: "ambulance", FireTruck: "fire" };
-const freeOf = (type) => state.garage.find((unit) => unit.type === type && !unit.busy);
 export const units = () => state.garage.filter((unit) => !unit.busy).length;
-// A rescue team needs one free Police, Ambulance and Fire Truck.
-const crewReady = () => Object.keys(KIND).every(freeOf);
 export const stars = () => STAR_SCORES.filter((score) => state.score >= score).length;
 
 const WATERFRONT = ["D3", "D4"]; // the districts facing the Nile
@@ -165,7 +174,9 @@ function spawn() {
     live.spawn(); // the server's sensor picks the disaster; it shows up here on the next sync
     return null;
   }
-  const total = 38 - 14 * pressure();
+  // Now and then a call is severe: never the only call, and never two at once.
+  const severe = state.incidents.length > 0 && !state.incidents.some((item) => item.severe) && Math.random() < 0.3;
+  const total = timeFor(severe);
   let type = ["Fire", "Earthquake", "Flood"][Math.floor(Math.random() * 3)];
   let district = calm[Math.floor(Math.random() * calm.length)];
   // Floods only happen where the Nile can reach the houses.
@@ -180,11 +191,13 @@ function spawn() {
     type,
     total,
     left: total,
-    people: 3 + Math.floor(Math.random() * 4), // 3 to 6 people trapped
+    people: severe ? 7 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 4),
+    severe,
+    needs: needsFor(type, severe),
     assigned: false,
   };
   state.incidents.push(incident);
-  notify("disaster", `${type} in ${district}: ${incident.people} trapped`, { district, type, people: incident.people, reactions: [] });
+  notify("disaster", `${severe ? "Severe " : ""}${type} in ${district}: ${incident.people} trapped`, { district, type, severe, people: incident.people, reactions: [] });
   return incident;
 }
 export const simulate = spawn;
@@ -215,18 +228,35 @@ export function tick(delta) {
   return lost.map((incident) => incident.district);
 }
 
-export const canHelp = (district) =>
-  state.phase === "playing" &&
-  crewReady() &&
-  state.incidents.some((incident) => incident.district === district && !incident.assigned);
+export const waitingAt = (district) =>
+  state.phase === "playing" ? state.incidents.find((incident) => incident.district === district && !incident.assigned) : undefined;
 
-export function sendTeam(district) {
-  const incident = state.incidents.find((item) => item.district === district);
+// A free unit for every entry of the team, or null when there are not enough.
+function pick(team) {
+  const chosen = [];
+  for (const entry of team) {
+    const [type] = entry.split("+");
+    const unit = state.garage.find((item) => item.type === type && !item.busy && !chosen.includes(item));
+    if (!unit) return null;
+    chosen.push(unit);
+  }
+  return chosen;
+}
+export const canSend = (district, team) => {
+  const incident = waitingAt(district);
+  return Boolean(incident && teamMatches(team, incident.needs) && pick(team));
+};
+
+export function sendTeam(district, team) {
+  const incident = waitingAt(district);
   incident.onPlan = rescueOrder()[0] === incident; // did the player follow the playbook?
   incident.assigned = true; // the countdown stops once help is coming
   // Command: the order remembers which units it sent, so it can be undone later.
-  incident.crew = Object.keys(KIND).map(freeOf);
-  incident.crew.forEach((unit) => (unit.busy = true));
+  incident.crew = pick(team);
+  incident.crew.forEach((unit, i) => {
+    unit.busy = true;
+    unit.upgrades = team[i].split("+").slice(1); // Decorator: load the chosen gear
+  });
   state.orders.push(incident);
   notify("dispatch", `Team sent to ${district}`, { district });
   return incident;
@@ -252,13 +282,10 @@ export function teamHome(crew) {
   crew.forEach((unit) => { unit.busy = false; unit.away = false; });
 }
 
-// Decorator effects: the right equipment for the disaster earns extra points.
-const NEEDS = { Fire: "Oxygen", Flood: "Oxygen", Earthquake: "Heavy Tools" };
+// Extra points for handling a severe call, and for following the playbook.
 function equipmentBonus(incident) {
-  const carried = incident.crew.flatMap((unit) => unit.upgrades);
   const bonus = [];
-  if (carried.includes(NEEDS[incident.type])) bonus.push([NEEDS[incident.type], 10]);
-  if (carried.includes("Medical Kit")) bonus.push(["Medical Kit", 5]);
+  if (incident.severe) bonus.push(["Severe", 30]);
   if (incident.onPlan) bonus.push(["Playbook", 10]);
   return bonus;
 }

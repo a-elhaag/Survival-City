@@ -112,7 +112,11 @@ export function createRescue(scene) {
     const front = (sideways, forward) => door.clone().addScaledVector(along, sideways).addScaledVector(out, forward);
 
     const vehicles = {};
-    for (const [kind, ahead] of [["police", GAP], ["ambulance", 0], ["fire", -GAP]]) {
+    const lineup = [["police", "police", GAP], ["ambulance", "ambulance", 0], ["fire", "fire", -GAP]];
+    // A severe call sends one more vehicle, which parks behind its twin.
+    const { extra } = upgrades;
+    if (extra) lineup.push(["extra", extra, extra === "police" ? 2 * GAP : -2 * GAP]);
+    for (const [name, kind, ahead] of lineup) {
       const object = makeVehicle(kind);
       // Each vehicle leaves from, and returns to, its own garage bay.
       const road = smooth(path.map((point, i) => (i < 2 ? point.clone().setX(BAYS[kind]) : point)));
@@ -121,7 +125,7 @@ export function createRescue(scene) {
       object.rotation.y = Math.atan2(road[0].z - road[1].z, road[1].x - road[0].x);
       object.userData.badges = makeBadges(upgrades[kind] || []);
       object.add(object.userData.badges);
-      vehicles[kind] = { object, road, stop: target.clone().addScaledVector(along, ahead) };
+      vehicles[name] = { object, road, stop: target.clone().addScaledVector(along, ahead) };
     }
 
     // Undo: the order is taken back, so every vehicle drives home at once along its own road.
@@ -376,7 +380,7 @@ export function createRescue(scene) {
           ...back,
           ["do", () => {
             root.remove(object);
-            if (++home < 3) return;
+            if (++home < Object.keys(vehicles).length) return;
             scene.remove(root);
             jobs.delete(job);
             onHome();
@@ -412,6 +416,8 @@ export function createRescue(scene) {
         climb(1, 0.7);
       });
     }
+
+    if (vehicles.extra) drive("extra", 1.2, () => {});
 
     // Police go first. They stand outside the line, send the crowd back and only then put up the barriers.
     drive("police", 0, () => {
