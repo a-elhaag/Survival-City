@@ -20,9 +20,9 @@ const DISTRICTS = {
 };
 const BASE_COLORS = ["#cfd8e3", "#efe3cb", "#ddc29c", "#c9987f", "#b7c3bd", "#e6e1d8"];
 const KINDS = {
-  Fire: { css: "fire", icon: "🔥" },
-  Earthquake: { css: "quake", icon: "🏚️" },
-  Flood: { css: "flood", icon: "🌊" },
+  Fire: { css: "fire" },
+  Earthquake: { css: "quake" },
+  Flood: { css: "flood" },
 };
 const WHITE = new THREE.Color("#ffffff");
 const ROOF = 0.3; // how far roofs are lightened towards white

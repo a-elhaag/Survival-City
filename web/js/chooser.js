@@ -1,10 +1,9 @@
 // The card that opens beside a district: the player picks the units and equipment the call asks for.
 import { state, UNIT_TYPES, UPGRADES, teamMatches, waitingAt } from "./api.js";
 
-const ICONS = { Police: "🚓", Ambulance: "🚑", FireTruck: "🚒" };
 const describe = (entry) => {
   const [type, equipment] = entry.split("+");
-  return `${ICONS[type]} ${UNIT_TYPES[type]}${equipment ? ` + ${equipment}` : ""}`;
+  return `${UNIT_TYPES[type]}${equipment ? ` + ${equipment}` : ""}`;
 };
 const make = (tag, className, text, onclick) => Object.assign(document.createElement(tag), { className, textContent: text ?? "", onclick: onclick ?? null });
 const free = (type) => state.garage.filter((unit) => unit.type === type && !unit.busy).length;
@@ -42,13 +41,13 @@ export function createChooser(root, { onSend }) {
     for (const entry of new Set(incident.needs)) {
       const wanted = incident.needs.filter((one) => one === entry).length;
       const have = team.filter((one) => one === entry).length;
-      needs.append(make("li", have === wanted ? "done" : "", `${have === wanted ? "✅" : "⬜"} ${describe(entry)}${wanted > 1 ? ` × ${wanted}` : ""}`));
+      needs.append(make("li", have === wanted ? "done" : "", `${describe(entry)}${wanted > 1 ? ` × ${wanted}` : ""} · ${have === wanted ? "ready" : `${have} of ${wanted}`}`));
     }
 
     const add = make("div", "c-row");
     for (const type of Object.keys(UNIT_TYPES)) {
       const left = free(type) - team.filter((one) => one.split("+")[0] === type).length;
-      const button = make("button", "", `${ICONS[type]} ${left}`, () => {
+      const button = make("button", "", `${UNIT_TYPES[type]} (${left})`, () => {
         team.push(type);
         selected = team.length - 1;
         update();

@@ -41,7 +41,7 @@ function makeCone() {
 }
 
 // Round badges floating over a vehicle, one for each upgrade it carries.
-const BADGES = { Oxygen: ["O₂", "#2f6fb0"], "Heavy Tools": ["🔧", "#e0802c"], "Medical Kit": ["+", "#3f9a5f"] };
+const BADGES = { Oxygen: ["O₂", "#2f6fb0"], "Heavy Tools": ["HT", "#e0802c"], "Medical Kit": ["+", "#3f9a5f"] };
 function makeBadges(names) {
   const group = new THREE.Group();
   group.position.y = 2.9;
