@@ -348,6 +348,8 @@ body {
 .settings .switch.on { background: #e63946; }
 .settings .switch.on::after { transform: translateX(18px); }
 .settings .slider { width: 120px; accent-color: #e63946; cursor: pointer; }
+.sclose { position: absolute; top: 9px; right: 9px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: #777; font: inherit; font-size: 16px; cursor: pointer; }
+.sclose:hover { background: #f1ece5; color: #222; }
 .sbtn { width: 100%; margin-top: 8px; padding: 9px; border-radius: 10px; border: 1px solid #ddd; background: #faf8f5; font: inherit; font-weight: 600; cursor: pointer; }
 .sbtn:hover { background: #f1ece5; }
 .sbtn.quit { background: #e63946; border-color: #e63946; color: #fff; }
