@@ -1,8 +1,8 @@
 // Game rules and fake data. Swap the incident and unit parts for the C++ engine later.
 const DISTRICTS = ["D1", "D2", "D3", "D4", "D5", "D6"];
-const GAME_TIME = 120;
-const MAX_INCIDENTS = 6; // the city gets busier as the day goes on
-const incidentLimit = () => 4 + Math.floor(pressure() * 2.5); // 4 early, up to 6 at night
+const GAME_TIME = 180;
+const MAX_INCIDENTS = 3; // the city gets busier as the day goes on
+const incidentLimit = () => 2 + Math.floor(pressure() * 2); // 2 early, up to 3 at night
 const STAR_SCORES = [400, 700, 1000];
 let nextId = 0;
 let nextUnit = 0;
@@ -22,7 +22,7 @@ export function needsFor(type, severe) {
 }
 export const teamMatches = (team, needs) => [...team].sort().join() === [...needs].sort().join();
 // Seconds a new call waits: time to choose a team, and more for a severe one.
-const timeFor = (severe) => 48 - 14 * pressure() + (severe ? 20 : 0);
+const timeFor = (severe) => 78 - 14 * pressure() + (severe ? 20 : 0);
 
 export function buildUnit(type, upgrades = []) {
   if (!UNIT_TYPES[type]) return null;
@@ -208,7 +208,7 @@ export function tick(delta) {
   spawnIn -= delta;
   if (spawnIn <= 0) {
     spawn();
-    spawnIn = 8 - 4.5 * pressure();
+    spawnIn = 14 - 6 * pressure();
   }
 
   for (const incident of state.incidents) {
