@@ -18,6 +18,7 @@ export function createChooser(root, { onSend }) {
   let drawn = ""; // what is on screen now, so buttons are not rebuilt under the pointer
 
   function close() {
+    root.classList.remove("choosing");
     district = null;
     drawn = "";
     card.hidden = true;
@@ -101,11 +102,20 @@ export function createChooser(root, { onSend }) {
     if (!tag) return;
     const area = root.getBoundingClientRect();
     const box = tag.getBoundingClientRect();
+    // The card stays between the top bar and the plan cards. A small screen has no room for both,
+    // so the plan cards and Undo step aside while it is open.
+    const small = area.width <= 760 || area.height <= 560;
+    root.classList.toggle("choosing", small);
+    const bars = [...root.querySelectorAll(".stats, .tools")].map((bar) => bar.getBoundingClientRect().bottom - area.top);
+    const top = Math.max(...bars) + 8;
+    const playbook = root.querySelector(".playbook");
+    const bottom = small || !playbook ? area.height - 8 : playbook.getBoundingClientRect().top - area.top - 8;
+    card.style.maxHeight = `${bottom - top}px`;
     const width = card.offsetWidth;
     let x = box.right - area.left + 12;
     if (x + width > area.width - 8) x = box.left - area.left - width - 12;
     card.style.left = `${Math.max(8, Math.min(x, area.width - width - 8))}px`;
-    card.style.top = `${Math.max(48, Math.min(box.top - area.top - 40, area.height - card.offsetHeight - 8))}px`;
+    card.style.top = `${Math.max(top, Math.min(box.top - area.top - 40, bottom - card.offsetHeight))}px`;
   }
 
   function update() {

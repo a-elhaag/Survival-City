@@ -734,3 +734,25 @@ body {
 .stats .pill .lbl { display: inline; }
 .card.end .stars { font-size: 18px; font-weight: 700; color: #ffd400; }
 @media (max-width: 760px) { .stats { right: 9px; top: 46px; } }
+
+/* ===== Fitting every screen size ===== */
+.choosing .playbook, .choosing .undo, .choosing .hint { visibility: hidden; }
+.chooser .c-send { position: sticky; bottom: -12px; } /* always reachable, even when the card scrolls */
+@media (max-width: 760px) { .undo { bottom: 112px; } } /* clear of the plan cards, even with two-line names */
+@media (max-height: 560px) {
+  .chooser { gap: 4px; padding: 8px; }
+  .chooser button { padding: 3px 7px; }
+  .chooser .c-send { padding: 6px; bottom: -8px; }
+}
+/* Short and wide (a phone on its side): two columns, so the whole card fits without scrolling. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .chooser { width: min(520px, calc(100% - 16px)); grid-template-columns: 1fr 1fr; column-gap: 12px; align-content: start; }
+  .chooser .c-head, .chooser .c-wait, .chooser .c-send { grid-column: 1 / -1; }
+  .chooser .c-needs { grid-column: 1; grid-row: 2 / 4; }
+  .chooser .c-needs + small { grid-column: 2; grid-row: 2; }
+  .chooser .c-needs + small + .c-row { grid-column: 2; grid-row: 3; }
+  .chooser .c-team { grid-column: 1; grid-row: 4 / 6; align-content: start; }
+  .chooser .c-team + small { grid-column: 2; grid-row: 4; }
+  .chooser .c-team + small + .c-row { grid-column: 2; grid-row: 5; }
+}
+.chooser .c-send:disabled { opacity: 1; background: #a9c2dc; border-color: #a9c2dc; }
