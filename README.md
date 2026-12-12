@@ -4,7 +4,29 @@
 
 ![Animated concept preview. An earthquake appears in D3. Ambulance A1 travels from HQ to D3. Undo recalls A1 while the incident stays active.](media/dispatch-preview.gif)
 
-*Concept animation of a dispatch and recall. The planned game client renders the city in 3D.*
+*Concept animation of a dispatch and recall. The game renders the city in 3D.*
+
+## Run it
+
+You need a C++17 compiler, `make`, and an internet connection (the browser loads Three.js from a CDN). These steps were tried on macOS.
+
+```sh
+cd engine
+make
+./build/survival_server --interval=0 --web=../web
+```
+
+Open <http://localhost:8080/>. Press Ctrl+C to stop.
+
+| Option | Meaning |
+| --- | --- |
+| `--port=8080` | Port to listen on. The server only accepts connections from this computer. |
+| `--interval=0` | The game asks for disasters itself. Without this option the server also creates one every 15 seconds. |
+| `--web=../web` | Serves the game page from the same address. |
+
+To play without the C++ engine (a JavaScript stand-in takes its place), run `python3 -m http.server 8123 --directory web` from the repository root and open <http://localhost:8123/>.
+
+To run the tests: `cd engine && make test`.
 
 ## One call from District 3
 
@@ -18,15 +40,15 @@
 | Pattern | Role in the engine | Player-visible effect |
 | --- | --- | --- |
 | **Factory Method** | Each rescue garage overrides `createUnit()` to build an ambulance, fire truck, or police unit. | Choose a unit type in the garage. |
-| **Decorator** | Equipment wraps a unit and adds its own capability and description. | Combine oxygen, heavy tools, and medical kits. |
+| **Decorator** | Equipment wraps a unit and adds its own capability and description (`capabilities` in the server's unit data). | Combine oxygen, heavy tools, and medical kits. |
 | **Singleton** | `EmergencyCenter` owns the shared roster and incidents. | HQ and the dispatch panel refer to the same units. |
 | **Command** | `DispatchCommand` records an assignment. `OrderManager` tracks successful orders and reverses the latest one when possible. | Dispatch a vehicle or recall it with Undo. |
-| **Strategy** | The evacuation context delegates prioritization to the selected plan. | Switch playbook cards as the crisis changes. |
+| **Strategy** | The evacuation context delegates prioritization to the selected plan: closest to HQ, least time left, or most people. | Switch playbook cards as the crisis changes. |
 | **Observer** | The sensor notifies subscribed departments and the event stream. | One incident updates the map, alerts, and event log. |
 
 ## Engine and browser
 
-The C++ engine owns units, incidents, dispatch history, and evacuation policy. The planned HTML, CSS, and JavaScript client sends player actions over HTTP and listens for updates through Server-Sent Events. Three.js draws the city; the client handles vehicle motion, countdowns, and scoring.
+The C++ engine owns units, incidents, dispatch history, and evacuation policy. The HTML, CSS, and JavaScript client sends player actions over HTTP and listens for updates through Server-Sent Events. Three.js draws the city; the client handles vehicle motion, countdowns, and scoring.
 
 | Location | Responsibility |
 | --- | --- |
