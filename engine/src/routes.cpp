@@ -1,6 +1,7 @@
 // The HTTP routes of section 6. Each route only calls the pattern classes; no game rules live here.
 #include "Routes.h"
 
+#include "Needs.h"
 #include "../third_party/httplib.h"
 
 #include <algorithm>
@@ -103,7 +104,8 @@ std::string incidentJson(const Incident& incident) {
         << ",\"people\":" << incident.peopleAtRisk << ",\"secondsLeft\":" << incident.secondsLeft
         << ",\"assigned\":" << (incident.assignedUnit ? "true" : "false")
         << ",\"unit\":" << (incident.assignedUnit ? quote(*incident.assignedUnit) : "null")
-        << ",\"resolved\":" << (incident.resolved ? "true" : "false") << "}";
+        << ",\"resolved\":" << (incident.resolved ? "true" : "false")
+        << ",\"severe\":" << (isSevere(incident) ? "true" : "false") << ",\"needs\":" << quoteAll(needsFor(incident)) << "}";
     return out.str();
 }
 
@@ -160,8 +162,11 @@ std::optional<std::string> planFor(const std::string& name) {
 
 std::string disasterEventJson(Server& app, const Disaster& disaster) {
     int people = 0;
+    bool severe = false;
     for (const auto& incident : app.center.activeIncidents()) {
-        if (incident.district == disaster.district) people = incident.peopleAtRisk;
+        if (incident.district != disaster.district) continue;
+        people = incident.peopleAtRisk;
+        severe = isSevere(incident);
     }
     std::vector<std::string> notified, reactions;
     for (const auto& department : app.departments) {
@@ -171,6 +176,7 @@ std::string disasterEventJson(Server& app, const Disaster& disaster) {
     }
     return "{\"kind\":\"disaster\",\"text\":" + quote(disaster.description) + ",\"district\":" + quote(disaster.district) +
            ",\"type\":" + quote(typeName(disaster.type)) + ",\"people\":" + std::to_string(people) +
+           ",\"severe\":" + (severe ? "true" : "false") +
            ",\"notified\":" + quoteAll(notified) + ",\"reactions\":" + quoteAll(reactions) + "}";
 }
 
@@ -197,7 +203,6 @@ bool localOrigin(const std::string& origin) {
     return origin.rfind(scheme, 0) == 0 && localHost(origin.substr(scheme.size()));
 }
 
-constexpr std::size_t kMaxUnits = 15;
 constexpr std::size_t kWorkers = 64;       // threads that answer requests
 constexpr int kMaxStreams = 32;            // each open event stream keeps one worker busy
 constexpr std::size_t kMaxBody = 16 * 1024;
@@ -237,15 +242,20 @@ class IncidentObserver final : public DisasterObserver {
 public:
     explicit IncidentObserver(Server& app) : app_(app) {}
     void update(const Disaster& disaster) override {
-        for (const auto& active : app_.center.activeIncidents()) {
+        const auto others = app_.center.activeIncidents();
+        bool severeAlready = false;
+        for (const auto& active : others) {
             if (active.district == disaster.district) return;
+            severeAlready = severeAlready || isSevere(active);
         }
+        // Now and then a call is severe: never the only call, and never two at once.
+        const bool severe = !others.empty() && !severeAlready && app_.roll(1, 10) <= 3;
         Incident incident;
         incident.id = "I" + std::to_string(app_.nextIncidentNumber());
         incident.district = disaster.district;
         incident.type = disaster.type;
-        incident.severity = app_.roll(1, 3);
-        incident.peopleAtRisk = app_.roll(3, 6);
+        incident.severity = severe ? 3 : app_.roll(1, 2);
+        incident.peopleAtRisk = severe ? app_.roll(7, 9) : app_.roll(3, 6);
         incident.secondsLeft = 40;
         app_.center.addIncident(incident);
     }
@@ -259,6 +269,30 @@ public:
     explicit LogObserver(ActionLog& log) : log_(log) {}
     void update(const Disaster& disaster) override { log_.add("disaster", disaster.description); }
 };
+
+} // namespace
+
+namespace {
+
+// Factory builds the bare unit; each upgrade then wraps it, in the order given.
+std::unique_ptr<Unit> buildUnit(const std::string& type, const std::vector<std::string>& upgrades) {
+    std::set<std::string> seen;
+    for (const auto& name : upgrades) {
+        if (name != "Oxygen" && name != "Heavy Tools" && name != "Medical Kit") {
+            throw std::invalid_argument("Unknown equipment: " + name);
+        }
+        if (!seen.insert(name).second) throw std::invalid_argument("Equipment listed twice: " + name);
+    }
+    RescueGarage::EquipUnit equip = [&](std::unique_ptr<Unit> unit) {
+        for (const auto& name : upgrades) {
+            if (name == "Oxygen") unit = std::make_unique<OxygenUpgrade>(std::move(unit));
+            else if (name == "Heavy Tools") unit = std::make_unique<HeavyToolsUpgrade>(std::move(unit));
+            else unit = std::make_unique<MedicalKitUpgrade>(std::move(unit));
+        }
+        return unit;
+    };
+    return UnitFactory::garageFor(type).prepareUnit(equip);
+}
 
 } // namespace
 
@@ -279,28 +313,13 @@ Server::Server()
 }
 
 std::string Server::addUnit(const std::string& type, const std::vector<std::string>& upgrades, bool announce) {
-    std::set<std::string> seen;
-    for (const auto& name : upgrades) {
-        if (name != "Oxygen" && name != "Heavy Tools" && name != "Medical Kit") {
-            throw std::invalid_argument("Unknown equipment: " + name);
-        }
-        if (!seen.insert(name).second) throw std::invalid_argument("Equipment listed twice: " + name);
-    }
-    // Factory builds the bare unit; each upgrade then wraps it, in the order given.
-    RescueGarage::EquipUnit equip = [&](std::unique_ptr<Unit> unit) {
-        for (const auto& name : upgrades) {
-            if (name == "Oxygen") unit = std::make_unique<OxygenUpgrade>(std::move(unit));
-            else if (name == "Heavy Tools") unit = std::make_unique<HeavyToolsUpgrade>(std::move(unit));
-            else unit = std::make_unique<MedicalKitUpgrade>(std::move(unit));
-        }
-        return unit;
-    };
-    auto unit = UnitFactory::garageFor(type).prepareUnit(equip);
+    auto unit = buildUnit(type, upgrades);
     std::string description = unit->description();
     std::string id = center.addUnit(std::move(unit));
     if (announce) log.add("unit", description + " created");
     return id;
 }
+
 
 void Server::newGame() {
     std::lock_guard<std::mutex> guard(mutex);
@@ -374,8 +393,7 @@ void registerRoutes(httplib::Server& http, Server& app) {
 
     // POST /api/units  (Factory + Decorator + Singleton)
     http.Post("/api/units", [&](const httplib::Request& req, httplib::Response& res) {
-        std::lock_guard<std::mutex> guard(app.mutex); // the limit check and the new unit are one step
-        if (app.center.snapshot().units.size() >= kMaxUnits) return send(res, 400, errorJson("The garage is full"));
+        std::lock_guard<std::mutex> guard(app.mutex); // a restart cannot empty the garage in between
         try {
             std::string id = app.addUnit(jsonString(req.body, "type"), jsonStrings(req.body, "upgrades"));
             for (const auto& unit : app.center.snapshot().units) {
@@ -387,13 +405,13 @@ void registerRoutes(httplib::Server& http, Server& app) {
         send(res, 500, errorJson("Unit was lost"));
     });
 
-    // POST /api/dispatch  (Command). Body: {"district":"D3"} sends a team of one Police, Ambulance and Fire Truck,
-    // or {"unitId":"U2","incidentId":"I1"} sends one unit.
+    // POST /api/dispatch  (Command). Body: {"district":"D3","team":["Police","Ambulance","FireTruck+Oxygen"]}.
+    // The team must be exactly what the call asks for (see Needs.h).
     http.Post("/api/dispatch", [&](const httplib::Request& req, httplib::Response& res) {
         std::lock_guard<std::mutex> guard(app.mutex);
         std::string incidentId = jsonString(req.body, "incidentId");
         const std::string district = jsonString(req.body, "district");
-        const std::string unitId = jsonString(req.body, "unitId");
+        const std::vector<std::string> team = jsonStrings(req.body, "team");
 
         std::optional<Incident> incident;
         for (const auto& active : app.center.activeIncidents()) {
@@ -401,25 +419,27 @@ void registerRoutes(httplib::Server& http, Server& app) {
         }
         if (!incident) return send(res, 404, errorJson("No active incident there"));
         if (incident->assignedUnit) return send(res, 409, errorJson("Help is already on the way"));
+        if (!teamMatches(team, needsFor(*incident))) return send(res, 400, errorJson("That is not the team this call needs"));
 
+        // Pick a free unit for every entry before touching any of them.
         StateSnapshot snapshot = app.center.snapshot();
         std::vector<std::string> chosen;
-        if (!unitId.empty()) {
+        std::vector<std::unique_ptr<Unit>> refits;
+        for (const auto& entry : team) {
+            const std::size_t plus = entry.find('+');
+            const std::string type = entry.substr(0, plus);
+            std::vector<std::string> equipment;
+            if (plus != std::string::npos) equipment.push_back(entry.substr(plus + 1));
             for (const auto& unit : snapshot.units) {
-                if (unit.id == unitId && !unit.incident) chosen.push_back(unit.id);
+                if (unit.type != type || unit.incident) continue;
+                if (std::find(chosen.begin(), chosen.end(), unit.id) != chosen.end()) continue;
+                chosen.push_back(unit.id);
+                refits.push_back(buildUnit(type, equipment)); // Factory + Decorator: load the gear
+                break;
             }
-            if (chosen.empty()) return send(res, 409, errorJson("That unit is busy or unknown"));
-        } else {
-            for (const char* type : {"Police", "Ambulance", "FireTruck"}) {
-                for (const auto& unit : snapshot.units) {
-                    if (unit.type == type && !unit.incident) {
-                        chosen.push_back(unit.id);
-                        break;
-                    }
-                }
-            }
-            if (chosen.size() < 3) return send(res, 409, errorJson("No free team: every unit type needs a free unit"));
         }
+        if (chosen.size() < team.size()) return send(res, 409, errorJson("Not enough free units yet"));
+        for (std::size_t i = 0; i < chosen.size(); ++i) app.center.refitUnit(chosen[i], std::move(refits[i]));
 
         std::vector<Server::Order> group;
         for (const auto& id : chosen) {

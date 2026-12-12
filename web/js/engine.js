@@ -20,7 +20,7 @@ export const isLive = () => REAL !== null;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const unitView = (unit) => ({ id: unit.id, type: unit.type, upgrades: [...unit.upgrades], description: game.describe(unit), busy: Boolean(unit.busy) });
-const incidentView = ({ id, district, type, people, left, total, assigned }) => ({ id, district, type, people, left, total, assigned });
+const incidentView = ({ id, district, type, people, severe, needs, left, total, assigned }) => ({ id, district, type, people, severe, needs, left, total, assigned });
 
 const routes = {
   "GET /api/state": () => ({
@@ -33,13 +33,13 @@ const routes = {
   // Factory + Decorator: build the unit, then wrap it in the chosen equipment.
   "POST /api/units": ({ type, upgrades = [] }) => {
     const unit = game.buildUnit(type, upgrades);
-    if (!unit) throw fail(400, "Unknown unit type or the garage is full");
+    if (!unit) throw fail(400, "Unknown unit type");
     return unitView(unit);
   },
   // Command: the order is remembered so /api/undo can reverse it.
-  "POST /api/dispatch": ({ district }) => {
-    if (!game.canHelp(district)) throw fail(409, "Nothing to dispatch: no incident there or no free team");
-    const incident = game.sendTeam(district);
+  "POST /api/dispatch": ({ district, team }) => {
+    if (!game.canSend(district, team)) throw fail(409, "That team cannot be sent there");
+    const incident = game.sendTeam(district, team);
     return { incident: incidentView(incident), units: incident.crew.map(unitView) };
   },
   "POST /api/undo": () => {
@@ -95,8 +95,8 @@ const liveRoutes = {
     await sync();
     return unit;
   },
-  "POST /api/dispatch": async ({ district }) => {
-    const sent = await call("POST", "/api/dispatch", { district }); // Command: the server stores the order
+  "POST /api/dispatch": async ({ district, team }) => {
+    const sent = await call("POST", "/api/dispatch", { district, team }); // Command: the server stores the order
     game.applyDispatch(sent);
     return sent;
   },
