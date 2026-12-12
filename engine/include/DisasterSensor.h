@@ -80,6 +80,19 @@ public:
         return false;
     }
 
+    bool isAttached(const std::shared_ptr<DisasterObserver>& observer)
+    {
+        std::lock_guard<std::mutex> lock(observersMutex_);
+        for (const auto& attached : observers_)
+        {
+            if (attached == observer)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void detectDisaster(const Disaster& disaster)
     {
         notify(disaster);

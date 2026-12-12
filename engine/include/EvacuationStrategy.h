@@ -48,8 +48,7 @@ public:
     std::vector<Incident> order(std::vector<Incident> incidents) const override {
         std::stable_sort(incidents.begin(), incidents.end(),
             [](const Incident& a, const Incident& b) {
-                if (a.severity != b.severity) return a.severity > b.severity;
-                return a.secondsLeft < b.secondsLeft;
+                return a.secondsLeft < b.secondsLeft; // the same rule the game shows: least time left
             });
         return incidents;
     }
