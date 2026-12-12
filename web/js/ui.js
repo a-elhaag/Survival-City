@@ -1,4 +1,4 @@
-import { state, UNIT_TYPES, startGame, dayProgress, dayName, units, stars, tick, waitingAt, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
+import { state, UNIT_TYPES, startGame, dayProgress, timeSurvived, dayName, units, stars, tick, waitingAt, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
 import { request, subscribe, ready } from "./engine.js";
 import { sound } from "./sound.js";
@@ -145,7 +145,7 @@ function showEnd() {
   ][count]);
 
   countUp("end-score", state.score);
-  countUp("end-time", Math.round(dayProgress() * 120), "s");
+  countUp("end-time", Math.round(timeSurvived()), "s");
   $("newbest").hidden = !newBest;
   set("start", "Play again");
   $("exit").hidden = false;

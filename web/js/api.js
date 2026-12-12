@@ -157,6 +157,8 @@ export const startGame = () => {
 };
 // How much of the day has passed, and what to call that part of it.
 export const dayProgress = () => (state.phase === "ready" ? 0.05 : 1 - state.time / GAME_TIME);
+// Seconds of the day that were played, whatever length the day is.
+export const timeSurvived = () => GAME_TIME - state.time;
 export const dayName = () =>
   [[0.25, "Morning"], [0.6, "Noon"], [0.85, "Evening"], [Infinity, "Night"]]
     .find(([until]) => dayProgress() < until)[1];
