@@ -716,6 +716,7 @@ body {
 .chooser .c-team span.on { border-color: #2f6fb0; }
 .chooser .c-wait { font-size: 11px; color: #b3261e; }
 .chooser .c-tip { font-size: 11px; color: #6f6961; }
+.chooser .c-missing { font-size: 12px; font-weight: 600; color: #94500c; }
 .chooser .c-send { padding: 9px; background: #2f6fb0; border-color: #2f6fb0; color: #fff; font-weight: 700; }
 
 /* ===== Garage: what it is for, three add buttons, and a count of each vehicle ===== */
@@ -748,7 +749,7 @@ body {
 /* Short and wide (a phone on its side): two columns, so the whole card fits without scrolling. */
 @media (max-height: 560px) and (min-width: 560px) {
   .chooser { width: min(520px, calc(100% - 16px)); grid-template-columns: 1fr 1fr; column-gap: 12px; align-content: start; }
-  .chooser .c-head, .chooser .c-wait, .chooser .c-tip, .chooser .c-send { grid-column: 1 / -1; }
+  .chooser .c-head, .chooser .c-wait, .chooser .c-tip, .chooser .c-missing, .chooser .c-send { grid-column: 1 / -1; }
   .chooser .c-needs { grid-column: 1; grid-row: 2 / 4; }
   .chooser .c-needs + small { grid-column: 2; grid-row: 2; }
   .chooser .c-needs + small + .c-row { grid-column: 2; grid-row: 3; }

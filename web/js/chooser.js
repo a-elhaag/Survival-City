@@ -8,6 +8,30 @@ const describe = (entry) => {
 const make = (tag, className, text, onclick) => Object.assign(document.createElement(tag), { className, textContent: text ?? "", onclick: onclick ?? null });
 const free = (type) => state.garage.filter((unit) => unit.type === type && !unit.busy).length;
 
+// What the player still has to change before the team matches, in plain words.
+export function stillNeeded(team, needs) {
+  const spare = [...team];
+  // Put aside everything that is already exactly right.
+  const open = needs.filter((entry) => {
+    const at = spare.indexOf(entry);
+    if (at >= 0) spare.splice(at, 1);
+    return at < 0;
+  });
+  const steps = [];
+  for (const entry of open) {
+    const [type, equipment] = entry.split("+");
+    const at = spare.findIndex((one) => one.split("+")[0] === type); // the right vehicle, wrongly equipped
+    if (at < 0) {
+      steps.push(`add ${UNIT_TYPES[type]}${equipment ? ` with ${equipment}` : ""}`);
+      continue;
+    }
+    const carried = spare.splice(at, 1)[0].split("+")[1];
+    steps.push(equipment ? `give the ${UNIT_TYPES[type]} ${equipment}` : `take the ${carried} off the ${UNIT_TYPES[type]}`);
+  }
+  for (const entry of spare) steps.push(`remove the extra ${UNIT_TYPES[entry.split("+")[0]]}`);
+  return steps;
+}
+
 export function createChooser(root, { onSend }) {
   const card = make("div", "chooser");
   card.hidden = true;
@@ -94,6 +118,8 @@ export function createChooser(root, { onSend }) {
     card.replaceChildren(head, needs, make("small", "", "Add units"), add, chosen, make("small", "", "Equipment"), gear);
     if (short) card.append(make("p", "c-wait", `Not enough ${UNIT_TYPES[short]} units at home. Wait, or build one in the Garage.`));
     else if (incident.severe) card.append(make("p", "c-tip", "Short of vehicles? Add one in the Garage."));
+    const steps = stillNeeded(team, incident.needs);
+    if (steps.length && !short) card.append(make("p", "c-missing", `Still needed: ${steps.join(", ")}.`));
     card.append(send);
   }
 
