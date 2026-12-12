@@ -726,3 +726,11 @@ body {
 .garage .fleet td { padding: 6px; border-bottom: 1px solid #f0ebe3; text-align: right; }
 .garage .fleet th:first-child, .garage .fleet td:first-child { text-align: left; }
 .garage .total { margin-top: 6px; font-size: 11px; color: #77716a; }
+
+/* ===== The game uses words, not icons ===== */
+.tools { position: absolute; top: 9px; right: 9px; z-index: 1; display: flex; gap: 6px; }
+.tools .menu { position: static; width: auto; height: 30px; padding: 0 11px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.stats { right: 310px; }
+.stats .pill .lbl { display: inline; }
+.card.end .stars { font-size: 18px; font-weight: 700; color: #ffd400; }
+@media (max-width: 760px) { .stats { right: 9px; top: 46px; } }

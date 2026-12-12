@@ -27,9 +27,9 @@ function render() {
   sound.tension(state.incidents.length / 4, dayProgress() > 0.6);
   sound.hazards(state.phase === "playing" && state.incidents.some((i) => i.type === "Fire"), state.phase === "playing" && state.incidents.some((i) => i.type === "Flood"));
   sound.engine(out ? 0.3 + 0.7 * Math.min(1, out / 9) : 0);
-  set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
+  set("hearts", `Lives ${state.hearts}`);
   $("undo").disabled = !canUndo();
-  set("combo", `🔥 Combo x${state.combo}`);
+  set("combo", `Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
   drawPlaybook();
   $("vignette").classList.toggle("on", state.phase === "playing" && !paused && settings().flashes !== false && state.incidents.some((incident) => !incident.assigned && 1 - incident.left / incident.total > 0.65));
@@ -120,7 +120,6 @@ function showEnd() {
   sound.music(false);
   sound.play(lost ? "gameover" : "win");
   sound.say(lost ? "Game over. The city needed you." : "Day complete. Well done, commander.");
-  set("end-emoji", lost ? "🏚️" : count === 3 ? "👑" : "🏙️");
   // The title slams in letter by letter.
   const words = lost ? ["GAME", "OVER"] : ["DAY", "COMPLETE!"];
   $("title").replaceChildren(...words.map((word, w) => {
@@ -134,18 +133,13 @@ function showEnd() {
   countUp("end-score", state.score);
   countUp("end-saved", state.saved);
   countUp("end-time", Math.round(dayProgress() * 120), "s");
-  // Stars pop in one at a time, each with a little tick.
+  // The rating, in words.
   const starBox = $("stars");
-  starBox.replaceChildren(...[0, 1, 2].map((i) => {
-    const star = Object.assign(document.createElement("span"), { textContent: i < count ? "★" : "☆" });
-    star.className = i < count ? "star on" : "star";
-    star.style.animationDelay = `${0.5 + i * 0.35}s`;
-    if (i < count) setTimeout(() => sound.play("ding"), (0.5 + i * 0.35) * 1000);
-    return star;
-  }));
+  starBox.textContent = `Rating: ${count} of 3`;
+  if (count) setTimeout(() => sound.play("ding"), 500);
   starBox.hidden = false;
   $("newbest").hidden = !newBest;
-  set("start", "▶ Play again");
+  set("start", "Play again");
   $("exit").hidden = false;
   $("ask").hidden = false;
   fallingBits(lost);
@@ -189,14 +183,14 @@ $("menu").addEventListener("click", () => {
 });
 
 // Observer: the screen is one more listener. It shows an alert card and keeps the event log fresh.
-const ALERTS = { disaster: ["🚨", "Disaster alert"], lost: ["💔", "Too late"], rescue: ["✅", "Rescue done"], dispatch: ["🚒", "Team dispatched"], undo: ["⏪", "Order undone"] };
+const ALERTS = { disaster: "Disaster alert", lost: "Too late", rescue: "Rescue done", dispatch: "Team dispatched", undo: "Order undone" };
 // The big game-style announcement across the screen, like "FIRE! DISTRICT D5".
 const SPLASH = {
-  Fire: { color: "#ff6a00", icon: "🔥", word: "FIRE!" },
-  Flood: { color: "#1e90ff", icon: "🌊", word: "FLOOD!" },
-  Earthquake: { color: "#b8864b", icon: "🏚️", word: "EARTHQUAKE!" },
-  rescue: { color: "#22c55e", icon: "🏆", word: "RESCUED!" },
-  lost: { color: "#e11d2e", icon: "💔", word: "TOO LATE!" },
+  Fire: { color: "#ff6a00", word: "FIRE!" },
+  Flood: { color: "#1e90ff", word: "FLOOD!" },
+  Earthquake: { color: "#b8864b", word: "EARTHQUAKE!" },
+  rescue: { color: "#22c55e", word: "RESCUED!" },
+  lost: { color: "#e11d2e", word: "TOO LATE!" },
 };
 function showSplash(event) {
   const kind = event.kind === "disaster" ? SPLASH[event.type] : SPLASH[event.kind];
@@ -232,7 +226,6 @@ function showSplash(event) {
     $("app").classList.add("quake");
   }
 }
-const DISASTER_ICONS = { Fire: "🔥", Flood: "🌊", Earthquake: "🏚️" };
 // Each kind of event has its own sound.
 const EVENT_SOUNDS = { dispatch: "dispatch", undo: "rewind", rescue: "cheer", lost: "sad", unit: "ding", plan: "tick" };
 subscribe((event) => {
@@ -250,7 +243,7 @@ subscribe((event) => {
     card.className = `alert ${event.kind}`;
     const body = document.createElement("div");
     body.className = "a-body";
-    body.append(Object.assign(document.createElement("b"), { textContent: alert[1] }), Object.assign(document.createElement("span"), { textContent: event.text }));
+    body.append(Object.assign(document.createElement("b"), { textContent: alert }), Object.assign(document.createElement("span"), { textContent: event.text }));
     if (event.kind === "disaster") {
       const chips = document.createElement("div");
       chips.className = "chips";
@@ -373,9 +366,9 @@ const HURT = () => {
   app.classList.add("hurt");
 };
 const WAVES = {
-  "☀️ Noon": "☀️ Noon: more disasters at once!",
-  "🌇 Evening": "🌇 Evening: the city is getting busier!",
-  "🌙 Night": "🌙 Night falls: last stretch, hold on!",
+  "Noon": "Noon: more disasters at once!",
+  "Evening": "Evening: the city is getting busier!",
+  "Night": "Night falls: last stretch, hold on!",
 };
 let lastName = "";
 let ending = false;
@@ -389,7 +382,7 @@ function setPaused(on) {
   city.pause(on);
   sound.pause(on);
   $("paused").hidden = !on;
-  $("pause").textContent = on ? "▶" : "⏸";
+  $("pause").textContent = on ? "Resume" : "Pause";
   $("pause").title = on ? "Resume (P)" : "Pause (P)";
 }
 $("pause").addEventListener("click", (event) => { event.stopPropagation(); setPaused(!paused); });
@@ -407,7 +400,7 @@ function frame(now) {
   if (state.phase === "playing" && !paused) {
     for (const district of tick(delta)) {
       city.collapse(district);
-      city.popup(district, "Too late 💔", true);
+      city.popup(district, "Too late", true);
       HURT();
     }
     render();
@@ -483,7 +476,7 @@ $("s-reset").addEventListener("click", () => { saveSettings({ ...DEFAULTS }); so
 $("s-quit").addEventListener("click", () => { location.href = startPage(); });
 
 const soundButton = $("sound");
-const showSound = () => (soundButton.textContent = sound.muted ? "🔇" : "🔊");
+const showSound = () => (soundButton.textContent = sound.muted ? "Sound off" : "Sound on");
 showSound();
 soundButton.addEventListener("click", () => {
   sound.toggle();

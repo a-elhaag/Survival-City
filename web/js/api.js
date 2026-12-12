@@ -155,7 +155,7 @@ export const startGame = () => {
 // How much of the day has passed, and what to call that part of it.
 export const dayProgress = () => (state.phase === "ready" ? 0.05 : 1 - state.time / GAME_TIME);
 export const dayName = () =>
-  [[0.25, "🌅 Morning"], [0.6, "☀️ Noon"], [0.85, "🌇 Evening"], [Infinity, "🌙 Night"]]
+  [[0.25, "Morning"], [0.6, "Noon"], [0.85, "Evening"], [Infinity, "Night"]]
     .find(([until]) => dayProgress() < until)[1];
 // Free units are the ones sitting in the garage (not out on a mission).
 export const units = () => state.garage.filter((unit) => !unit.busy).length;
