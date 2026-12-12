@@ -716,3 +716,13 @@ body {
 .chooser .c-team span.on { border-color: #2f6fb0; }
 .chooser .c-wait { font-size: 11px; color: #b3261e; }
 .chooser .c-send { padding: 9px; background: #2f6fb0; border-color: #2f6fb0; color: #fff; font-weight: 700; }
+
+/* ===== Garage: what it is for, three add buttons, and a count of each vehicle ===== */
+.garage .about { margin-bottom: 8px; font-size: 11px; line-height: 15px; color: #6f6961; }
+.garage .said { min-height: 16px; margin: 6px 0; font-size: 11px; font-weight: 600; color: #17703a; }
+.garage button.create:disabled { opacity: 0.45; cursor: default; }
+.garage .fleet { width: 100%; border-collapse: collapse; font-size: 12px; }
+.garage .fleet th { padding: 4px 6px; border-bottom: 1px solid #e6e0d6; color: #77716a; font-size: 10px; font-weight: 600; text-align: right; }
+.garage .fleet td { padding: 6px; border-bottom: 1px solid #f0ebe3; text-align: right; }
+.garage .fleet th:first-child, .garage .fleet td:first-child { text-align: left; }
+.garage .total { margin-top: 6px; font-size: 11px; color: #77716a; }

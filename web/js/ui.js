@@ -1,4 +1,4 @@
-import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, waitingAt, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
+import { state, UNIT_TYPES, startGame, dayProgress, dayName, units, stars, tick, waitingAt, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
 import { request, subscribe, ready } from "./engine.js";
 import { sound } from "./sound.js";
@@ -154,44 +154,33 @@ function showEnd() {
 }
 
 // Garage panel: build units (Factory) and add equipment (Decorator).
-// Garage: pick a unit type and its equipment, then press Create Unit (POST /api/units).
-const choice = { type: "Ambulance", upgrades: [] };
+// Garage: add a vehicle (POST /api/units) and see how many of each are at home.
+const MAX_VEHICLES = 15;
 function drawGarage() {
-  const panel = $("garage");
-  if (panel.hidden) return;
-  const make = (text, className, onclick) => Object.assign(document.createElement("button"), { textContent: text, className, onclick });
-  const row = (title, items) => {
-    const box = document.createElement("div");
-    const label = Object.assign(document.createElement("small"), { textContent: title });
-    const line = document.createElement("div");
-    line.className = "chips";
-    line.append(...items);
-    box.append(label, line);
-    return box;
-  };
-  $("build").replaceChildren(
-    row("Unit type", Object.entries(UNIT_TYPES).map(([type, name]) =>
-      make(name, choice.type === type ? "on" : "", () => { choice.type = type; drawGarage(); }))),
-    row("Equipment", UPGRADES.map((name) =>
-      make(name, choice.upgrades.includes(name) ? "on" : "", () => {
-        choice.upgrades = choice.upgrades.includes(name) ? choice.upgrades.filter((one) => one !== name) : [...choice.upgrades, name];
-        drawGarage();
-      }))),
-    make("Create Unit", "create", async () => {
+  if ($("garage").hidden) return;
+  const full = state.garage.length >= MAX_VEHICLES;
+  $("build").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
+    const button = Object.assign(document.createElement("button"), { className: "create", textContent: `Add ${name}`, disabled: full });
+    button.onclick = async () => {
       try {
-        await request("POST", "/api/units", choice);
+        await request("POST", "/api/units", { type, upgrades: [] }); // Factory: the garage builds it
+        $("said").textContent = `New ${name} is ready.`;
       } catch (error) {
-        console.warn(error.message);
+        $("said").textContent = error.message;
       }
       drawGarage();
       render();
-    }),
-  );
-  $("fleet").replaceChildren(...state.garage.map((unit) => {
-    const item = document.createElement("li");
-    item.textContent = describe(unit) + (unit.busy ? " · on mission" : "");
-    return item;
+    };
+    return button;
   }));
+  $("fleet").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
+    const mine = state.garage.filter((unit) => unit.type === type);
+    const out = mine.filter((unit) => unit.busy).length;
+    const row = document.createElement("tr");
+    for (const text of [name, mine.length - out, out]) row.append(Object.assign(document.createElement("td"), { textContent: text }));
+    return row;
+  }));
+  $("total").textContent = `${state.garage.length} of ${MAX_VEHICLES} vehicles${full ? ". The garage is full." : ""}`;
 }
 $("menu").addEventListener("click", () => {
   $("garage").hidden = !$("garage").hidden;
@@ -356,6 +345,7 @@ function begin() {
   sound.music(true);
   city.reset();
   chooser.close();
+  $("said").textContent = "";
   startGame();
   drawGarage();
   $("screen").hidden = true;
