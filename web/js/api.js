@@ -10,7 +10,6 @@ let nextUnit = 0;
 // Factory: one garage per unit type builds the unit. Decorator: upgrades wrap it and stack.
 export const UNIT_TYPES = { Ambulance: "Ambulance", FireTruck: "Fire Truck", Police: "Police" };
 export const UPGRADES = ["Oxygen", "Heavy Tools", "Medical Kit"];
-const MAX_UNITS = 15;
 
 // What a call asks for: a unit type, optionally "+" one piece of equipment.
 // The C++ server keeps the same table in engine/include/Needs.h.
@@ -26,7 +25,7 @@ export const teamMatches = (team, needs) => [...team].sort().join() === [...need
 const timeFor = (severe) => 48 - 14 * pressure() + (severe ? 20 : 0);
 
 export function buildUnit(type, upgrades = []) {
-  if (!UNIT_TYPES[type] || state.garage.length >= MAX_UNITS) return null;
+  if (!UNIT_TYPES[type]) return null;
   // Decorator: each chosen upgrade wraps the unit, in the order picked.
   const unit = { id: ++nextUnit, type, upgrades: UPGRADES.filter((name) => upgrades.includes(name)) };
   state.garage.push(unit);

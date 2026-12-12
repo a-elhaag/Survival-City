@@ -149,12 +149,10 @@ function showEnd() {
 
 // Garage panel: build units (Factory) and add equipment (Decorator).
 // Garage: add a vehicle (POST /api/units) and see how many of each are at home.
-const MAX_VEHICLES = 15;
 function drawGarage() {
   if ($("garage").hidden) return;
-  const full = state.garage.length >= MAX_VEHICLES;
   $("build").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
-    const button = Object.assign(document.createElement("button"), { className: "create", textContent: `Add ${name}`, disabled: full });
+    const button = Object.assign(document.createElement("button"), { className: "create", textContent: `Add ${name}` });
     button.onclick = async () => {
       try {
         await request("POST", "/api/units", { type, upgrades: [] }); // Factory: the garage builds it
@@ -174,7 +172,7 @@ function drawGarage() {
     for (const text of [name, mine.length - out, out]) row.append(Object.assign(document.createElement("td"), { textContent: text }));
     return row;
   }));
-  $("total").textContent = `${state.garage.length} of ${MAX_VEHICLES} vehicles${full ? ". The garage is full." : ""}`;
+  $("total").textContent = `${state.garage.length} vehicles`;
 }
 $("menu").addEventListener("click", () => {
   $("garage").hidden = !$("garage").hidden;

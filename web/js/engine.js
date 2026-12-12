@@ -33,7 +33,7 @@ const routes = {
   // Factory + Decorator: build the unit, then wrap it in the chosen equipment.
   "POST /api/units": ({ type, upgrades = [] }) => {
     const unit = game.buildUnit(type, upgrades);
-    if (!unit) throw fail(400, "Unknown unit type or the garage is full");
+    if (!unit) throw fail(400, "Unknown unit type");
     return unitView(unit);
   },
   // Command: the order is remembered so /api/undo can reverse it.
