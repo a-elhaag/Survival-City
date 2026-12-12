@@ -27,6 +27,7 @@ struct Incident {
 struct UnitInfo {
     std::string id;                          // e.g. "U1"
     std::string type;                        // Unit::type()
+    std::string description;                 // Unit::description(), e.g. "Ambulance + Oxygen"
     std::optional<std::string> incident;     // incident id, if dispatched
 };
 
@@ -121,12 +122,44 @@ public:
         return false;
     }
 
+    // Marks a free unit as responding to an active incident. False if the unit is busy or either id is unknown.
+    bool assignUnit(const std::string& unitId, const std::string& incidentId) {
+        std::lock_guard<std::mutex> guard(mutex_);
+        Incident* target = nullptr;
+        for (auto& incident : incidents_) {
+            if (incident.id == incidentId && !incident.resolved) target = &incident;
+        }
+        if (!target) return false;
+        for (auto& record : units_) {
+            if (record.id != unitId) continue;
+            if (record.incident) return false;
+            record.incident = incidentId;
+            if (!target->assignedUnit) target->assignedUnit = unitId;
+            return true;
+        }
+        return false;
+    }
+
+    // Takes a unit off its incident again (used by Undo). False if the unit was not assigned.
+    bool releaseUnit(const std::string& unitId) {
+        std::lock_guard<std::mutex> guard(mutex_);
+        for (auto& record : units_) {
+            if (record.id != unitId || !record.incident) continue;
+            for (auto& incident : incidents_) {
+                if (incident.id == *record.incident && incident.assignedUnit == unitId) incident.assignedUnit.reset();
+            }
+            record.incident.reset();
+            return true;
+        }
+        return false;
+    }
+
     // Copy of everything GET /api/state needs.
     StateSnapshot snapshot() const {
         std::lock_guard<std::mutex> guard(mutex_);
         StateSnapshot state;
         for (const auto& record : units_) {
-            state.units.push_back(UnitInfo{record.id, record.unit->type(), record.incident});
+            state.units.push_back(UnitInfo{record.id, record.unit->type(), record.unit->description(), record.incident});
             if (!record.incident) ++state.unitsAvailable;
         }
         state.incidents = incidents_;
