@@ -448,7 +448,9 @@
         [0, 0.7].forEach((d) => [349, 440, 523].forEach((f) => tone("sawtooth", f, f * 0.99, 0.6, 0.05, { delay: 0.3 + d, lowpass: 1800 }))); // fire truck horn
         burst({ from: 150, to: 3000, seconds: 1.2, volume: 0.35, kind: "white", type: "bandpass", swell: 0.9 });
       }
-      setTimeout(() => (location.href = "index.html?play"), 1300);
+      const options = new URLSearchParams(location.search); // keeps ?engine=
+      options.delete("play");
+      setTimeout(() => (location.href = `index.html?play${options.size ? `&${options}` : ""}`), 1300);
     };
     $("go").onmouseenter = () => { if (hear()) { tone("sawtooth", 200, 700, 0.35, 0.05, { lowpass: 1500 }); burst({ from: 400, to: 2500, seconds: 0.3, volume: 0.12, kind: "white", type: "bandpass", swell: 0.8 }); } };
     document.querySelectorAll(".chip").forEach((chip, i) => chip.onmouseenter = () => {

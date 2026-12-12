@@ -33,7 +33,7 @@ function render() {
   set("combo", `🔥 Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
   drawPlaybook();
-  $("vignette").classList.toggle("on", state.phase === "playing" && !paused && state.incidents.some((incident) => !incident.assigned && 1 - incident.left / incident.total > 0.65));
+  $("vignette").classList.toggle("on", state.phase === "playing" && !paused && settings().flashes !== false && state.incidents.some((incident) => !incident.assigned && 1 - incident.left / incident.total > 0.65));
   const order = rescueOrder();
   city.setIncidents(state.incidents.map((incident) => {
     const danger = 1 - incident.left / incident.total; // 0 just started, 1 too late
@@ -184,6 +184,7 @@ function drawGarage() {
         console.warn(error.message);
       }
       drawGarage();
+      serve(); // the new unit may complete a team for a waiting call
       render();
     }),
   );
@@ -231,12 +232,13 @@ function showSplash(event) {
   void splash.offsetWidth;
   splash.classList.add("show");
   // A coloured flash over the whole screen, and the ground shakes for an earthquake.
+  if (settings().flashes === false) return;
   const flash = $("screenflash");
   flash.style.setProperty("--c", kind.color);
   flash.classList.remove("on");
   void flash.offsetWidth;
   flash.classList.add("on");
-  if (event.type === "Earthquake" && settings().flashes !== false) {
+  if (event.type === "Earthquake") {
     $("app").classList.remove("quake");
     void $("app").offsetWidth;
     $("app").classList.add("quake");
@@ -298,12 +300,13 @@ function onBuildingClick(district) {
 
 // Sends free teams to waiting calls. The highest priority incident always goes first,
 // even if the player pressed a different building; the pressed ones follow in priority order.
-async function serve() {
+// `recalled` is a district whose order was just undone: the freed team must not go straight back there.
+async function serve(recalled) {
   if (serving) return;
   serving = true;
-  while (requested.size && canHelp(rescueOrder()[0]?.district)) {
-    const order = rescueOrder();
-    const next = order[0];
+  const queue = () => rescueOrder().filter((incident) => incident.district !== recalled);
+  while (requested.size && canHelp(queue()[0]?.district)) {
+    const next = queue()[0];
     if (next.district !== [...requested][0] && !requested.has(next.district)) {
       city.popup(next.district, "Most in need: going first");
     }
@@ -356,12 +359,15 @@ $("undo").addEventListener("click", async () => {
     return;
   }
   city.undo(undone.incident.district);
-  const flash = $("rewind");
-  flash.classList.remove("play");
-  void flash.offsetWidth; // lets the animation start again
-  flash.classList.add("play");
+  if (settings().flashes !== false) {
+    const flash = $("rewind");
+    flash.classList.remove("play");
+    void flash.offsetWidth; // lets the animation start again
+    flash.classList.add("play");
+  }
   render();
   drawGarage();
+  serve(undone.incident.district); // the team is free again for the calls still waiting
 });
 
 // Best score is kept in this browser only (the first page shows it too).
@@ -381,7 +387,7 @@ function begin() {
   render();
 }
 $("start").addEventListener("click", begin);
-$("exit").addEventListener("click", () => { location.href = "start.html"; }); // back to the first page
+$("exit").addEventListener("click", () => { location.href = startPage(); }); // back to the first page
 
 // A short announcement in the middle of the screen.
 function announce(text, bad = false) {
@@ -420,7 +426,7 @@ function setPaused(on) {
 }
 $("pause").addEventListener("click", (event) => { event.stopPropagation(); setPaused(!paused); });
 $("resume").addEventListener("click", () => setPaused(false));
-$("pause-exit").addEventListener("click", () => { location.href = "start.html"; });
+$("pause-exit").addEventListener("click", () => { location.href = startPage(); });
 addEventListener("keydown", (event) => {
   if (event.key === "Escape" || event.key.toLowerCase() === "p") setPaused(!paused);
 });
@@ -460,14 +466,21 @@ function frame(now) {
 render();
 requestAnimationFrame(frame);
 
+// The first page, keeping options such as ?engine= for the way back.
+function startPage() {
+  const options = new URLSearchParams(location.search);
+  options.delete("play");
+  return options.size ? `start.html?${options}` : "start.html";
+}
+
 // The game starts from the first page (start.html). Opening this page directly goes there.
 if (new URLSearchParams(location.search).has("play")) ready.then(begin);
-else location.replace("start.html");
+else location.replace(startPage());
 
 // Sound on / off
 // ---- Settings panel (the same choices as on the first page) ----
 const SETTINGS_KEY = "survival-city-settings";
-const DEFAULTS = { volume: 1, music: true, effects: true, voice: true, flashes: true };
+const DEFAULTS = { volume: 0.8, music: true, effects: true, voice: true, flashes: true };
 function settings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") }; } catch { return { ...DEFAULTS }; }
 }
@@ -498,7 +511,7 @@ for (const [id, key] of [["s-music", "music"], ["s-effects", "effects"], ["s-voi
   $(id).addEventListener("click", () => { saveSettings({ ...settings(), [key]: settings()[key] === false }); drawSettings(); });
 }
 $("s-reset").addEventListener("click", () => { saveSettings({ ...DEFAULTS }); sound.setMuted(false); showSound(); drawSettings(); });
-$("s-quit").addEventListener("click", () => { location.href = "start.html"; });
+$("s-quit").addEventListener("click", () => { location.href = startPage(); });
 
 const soundButton = $("sound");
 const showSound = () => (soundButton.textContent = sound.muted ? "🔇" : "🔊");
