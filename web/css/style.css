@@ -348,6 +348,8 @@ body {
 .settings .switch.on { background: #e63946; }
 .settings .switch.on::after { transform: translateX(18px); }
 .settings .slider { width: 120px; accent-color: #e63946; cursor: pointer; }
+.sclose { position: absolute; top: 9px; right: 9px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: #777; font: inherit; font-size: 16px; cursor: pointer; }
+.sclose:hover { background: #f1ece5; color: #222; }
 .sbtn { width: 100%; margin-top: 8px; padding: 9px; border-radius: 10px; border: 1px solid #ddd; background: #faf8f5; font: inherit; font-weight: 600; cursor: pointer; }
 .sbtn:hover { background: #f1ece5; }
 .sbtn.quit { background: #e63946; border-color: #e63946; color: #fff; }
@@ -732,9 +734,8 @@ body {
 /* ===== The game uses words, not icons ===== */
 .tools { position: absolute; top: 9px; right: 9px; z-index: 1; display: flex; gap: 6px; }
 .tools .menu { position: static; width: auto; height: 30px; padding: 0 11px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.stats { right: 310px; }
+.stats { right: 90px; }
 .stats .pill .lbl { display: inline; }
-.card.end .stars { font-size: 18px; font-weight: 700; color: #ffd400; }
 @media (max-width: 760px) { .stats { right: 9px; top: 46px; } }
 
 /* ===== Fitting every screen size ===== */
@@ -758,3 +759,56 @@ body {
   .chooser .c-team + small + .c-row { grid-column: 2; grid-row: 5; }
 }
 .chooser .c-send:disabled { opacity: 1; background: #a9c2dc; border-color: #a9c2dc; }
+
+/* Top right: a pause icon and a three-lines menu that slides in */
+.tools { z-index: 4; }
+.tools .menu.icon { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+#pause .i-play, #pause.paused .i-pause { display: none; }
+#pause.paused .i-play { display: inline; }
+.drawer { position: absolute; top: 42px; right: 0; display: grid; gap: 4px; width: 170px; padding: 8px; border-radius: 14px; background: #fff; box-shadow: 0 14px 40px rgb(0 0 0 / 0.22); transition: transform .22s ease, opacity .22s; }
+.drawer.shut { transform: translateX(120%); opacity: 0; pointer-events: none; visibility: hidden; transition: transform .22s ease, opacity .22s, visibility 0s .22s; }
+.drawer button { padding: 10px 12px; border: 0; border-radius: 9px; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.drawer button:hover { background: #f1ece5; }
+
+/* The end screen: nothing from the game behind it, three stars and one score card */
+#app:has(#screen:not([hidden])) > :is(.stats, .tools, .settings, .garage, .playbook, .undo, .hint, .alerts, .banner, .rewind),
+#app:has(#screen:not([hidden])) #view :is(.tag, .sign) { visibility: hidden; }
+/* The end of the day: a mission report in the game's warm white, dark ink and blue */
+#screen.over, #screen.win { background: rgb(242 227 213 / 0.45); }
+#screen :is(.glow, .smoke, .skyline), #screen .fx.embers { display: none; }
+#screen.over .card.end, #screen.win .card.end { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 14px; width: min(92vw, 460px); max-height: calc(100% - 24px); overflow: hidden auto; padding: 18px 26px 0; border-radius: 24px; background: #fffaf4; color: #2b2926; text-align: center; box-shadow: 0 6px 0 #ddcfbf, 0 26px 60px rgb(80 55 30 / 0.28); animation: rise 0.5s cubic-bezier(.2, 1.2, .4, 1); }
+#screen .card.end > * { flex: none; }
+#screen .rp-head { display: grid; justify-items: center; gap: 4px; }
+#screen .rp-from { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #2f6fb0; }
+#screen .card.end h1 { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.3em; margin: 0; font-size: clamp(32px, 6vw, 44px); line-height: 1; animation: none; }
+#screen .card.end .t-letter { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 900; color: #2b2926; text-shadow: none; }
+#screen .card.end .t-line:nth-child(2) .t-letter { color: #2f6fb0; }
+#screen .rp-outcome { margin: 0; padding: 5px 16px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+#screen .rp-outcome.good { background: #e3f3e8; color: #1d7a42; }
+#screen .rp-outcome.warn { background: #fdf0d0; color: #8a5a00; }
+#screen .rp-outcome.bad { background: #fde4e1; color: #b3322a; }
+#screen .card.end .end-sub { display: block; margin: 0; max-width: 34em; font: 14px/1.5 ui-monospace, Menlo, monospace; color: #5d574f; text-shadow: none; }
+#screen .card.end .stars { display: flex; gap: 8px; margin: 0; font-size: 26px; line-height: 1; }
+#screen .card.end .star { color: #e8ddcf; text-shadow: none; }
+#screen .card.end .star.on { color: #f4a72c; }
+#screen .rp-why { margin: 0; font-size: 12px; color: #7d746a; }
+#screen .rp-score { display: grid; justify-items: center; padding: 10px; border-radius: 12px; background: #e6f0fa; box-shadow: inset 0 0 0 1px #c5daf0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #2f6fb0; animation: arrive 0.5s 0.4s backwards; }
+#screen .rp-score > b { font-size: 40px; line-height: 1.1; }
+#screen .rp-score span b { text-transform: none; }
+/* The buttons stay in view while the report scrolls */
+#screen .card.end .choices { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 -26px; padding: 14px 26px 18px; background: #fffaf4; box-shadow: 0 -8px 14px -10px rgb(80 55 30 / 0.35); }
+#screen .card.end .choices button { min-width: 0; padding: 11px 20px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 800; color: #2b2926; background: #fff; box-shadow: inset 0 0 0 2px #e3d8ca; }
+#screen .card.end .choices #start { min-width: 210px; font-size: 17px; color: #fff; background: linear-gradient(#4a8fd0, #2f6aa8); box-shadow: 0 4px 0 #1d4a78; }
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 480px) { #screen .card.end .choices #start { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { #screen .rp-score { animation: none; } }
+/* New best score: a soft gold ribbon that suits the warm card */
+#screen .card.end .newbest { padding: 6px 18px; font-size: 12px; letter-spacing: 1.5px; color: #8a5200; background: linear-gradient(#fff6da, #ffe7a8); box-shadow: inset 0 0 0 2px #f4b83c, 0 3px 0 #e0a52c; animation: pop 0.5s 0.9s backwards; }
+#screen .card.end .newbest::before { content: "🏆 "; }
+/* Light polish: a blue stripe, roomier spacing, stars with the middle one raised, one badge less */
+#screen.over .card.end, #screen.win .card.end { gap: 16px; border-top: 8px solid #2f6fb0; }
+#screen .rp-head { gap: 7px; }
+#screen .card.end .stars { gap: 12px; align-items: flex-end; margin-top: 4px; font-size: 34px; }
+#screen .card.end .star:nth-child(2) { font-size: 1.35em; margin: 0 0 4px; }
+#screen .rp-score { padding: 14px; border-radius: 18px; background: linear-gradient(#eef6fd, #deecf9); }
+#screen .rp-score > b { font-size: 48px; }
