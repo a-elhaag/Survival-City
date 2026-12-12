@@ -72,8 +72,6 @@ function drawPlaybook() {
 
 // ---- The end screen: stats count up, stars pop in one by one, embers or confetti fall ----
 
-const RANKS = ["Rookie Commander", "Field Officer", "Chief Commander", "Legendary Hero"];
-
 function countUp(id, to, suffix = "", ms = 1100) {
   const element = $(id);
   const start = performance.now();
@@ -132,7 +130,6 @@ function showEnd() {
   set("outcome", lost ? "Mission Failed" : danger ? "Partial Success" : "Mission Completed");
   $("outcome").className = `rp-outcome ${lost ? "bad" : danger ? "warn" : "good"}`;
   set("end-sub", hqMessage(danger, lost, count));
-  set("rank", `Rank: ${RANKS[count]}`);
 
   // Stars come from the score; the line under them says why.
   const starBox = $("stars");

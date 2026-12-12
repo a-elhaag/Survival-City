@@ -792,7 +792,6 @@ body {
 #screen .card.end .star { color: #e8ddcf; text-shadow: none; }
 #screen .card.end .star.on { color: #f4a72c; }
 #screen .rp-why { margin: 0; font-size: 12px; color: #7d746a; }
-#screen .card.end .rank { display: block; margin: 0; padding: 4px 12px; background: #f2e3d5; color: #7a5a35; font-size: 11px; }
 #screen .rp-score { display: grid; justify-items: center; padding: 10px; border-radius: 12px; background: #e6f0fa; box-shadow: inset 0 0 0 1px #c5daf0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #2f6fb0; animation: arrive 0.5s 0.4s backwards; }
 #screen .rp-score > b { font-size: 40px; line-height: 1.1; }
 #screen .rp-score span b { text-transform: none; }
@@ -811,6 +810,5 @@ body {
 #screen .rp-head { gap: 7px; }
 #screen .card.end .stars { gap: 12px; align-items: flex-end; margin-top: 4px; font-size: 34px; }
 #screen .card.end .star:nth-child(2) { font-size: 1.35em; margin: 0 0 4px; }
-#screen .card.end .rank { padding: 0; background: none; color: #a08463; letter-spacing: 2px; }
 #screen .rp-score { padding: 14px; border-radius: 18px; background: linear-gradient(#eef6fd, #deecf9); }
 #screen .rp-score > b { font-size: 48px; }
