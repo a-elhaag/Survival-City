@@ -92,7 +92,10 @@ export function adoptServer(server) {
   const have = new Map(state.incidents.map((incident) => [incident.id, incident]));
   state.incidents = server.incidents.filter((item) => !gone.has(item.id)).map((item) => {
     const incident = have.get(item.id) ?? { id: item.id, district: item.district, type: item.type, people: item.people, severe: item.severe, needs: item.needs, total: timeFor(item.severe), assigned: false };
-    if (!have.has(item.id)) incident.left = incident.total;
+    if (!have.has(item.id)) {
+      incident.left = incident.total;
+      state.calls.push(incident);
+    }
     incident.assigned = item.assigned;
     return incident;
   });
@@ -141,6 +144,7 @@ function reset(phase) {
     plan: "critical",
     log: [],
     orders: [], // Command history: every dispatch, newest last
+    calls: [], // every call of the day, to count who was not reached
   });
   spawnIn = 0.5;
 }
@@ -153,6 +157,8 @@ export const startGame = () => {
 };
 // How much of the day has passed, and what to call that part of it.
 export const dayProgress = () => (state.phase === "ready" ? 0.05 : 1 - state.time / GAME_TIME);
+// Seconds of the day that were played, whatever length the day is.
+export const timeSurvived = () => GAME_TIME - state.time;
 export const dayName = () =>
   [[0.25, "Morning"], [0.6, "Noon"], [0.85, "Evening"], [Infinity, "Night"]]
     .find(([until]) => dayProgress() < until)[1];
@@ -196,6 +202,7 @@ function spawn() {
     assigned: false,
   };
   state.incidents.push(incident);
+  state.calls.push(incident);
   notify("disaster", `${severe ? "Severe " : ""}${type} in ${district}: ${incident.people} trapped`, { district, type, severe, people: incident.people, reactions: [] });
   return incident;
 }
