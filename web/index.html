@@ -28,10 +28,12 @@
       <div class="pill combo" id="combo" hidden></div>
     </div>
     <div class="tools">
-      <button class="menu" type="button" id="sound" aria-label="Sound on or off">Sound on</button>
-      <button class="menu" type="button" id="pause" aria-label="Pause" title="Pause (P)">Pause</button>
-      <button class="menu" type="button" id="gear" aria-label="Settings" title="Settings">Settings</button>
-      <button class="menu" type="button" id="menu" aria-label="Garage">Garage</button>
+      <button class="menu icon" type="button" id="pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button>
+      <button class="menu icon" type="button" id="more" aria-label="Menu" title="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg></button>
+      <div class="drawer shut" id="drawer">
+        <button type="button" id="gear">Settings</button>
+        <button type="button" id="menu">Garage</button>
+      </div>
     </div>
     <aside class="settings shut" id="settings">
       <button class="sclose" id="s-close" type="button" aria-label="Close settings" title="Close">✕</button>
