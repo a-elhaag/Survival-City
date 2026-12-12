@@ -203,7 +203,6 @@ bool localOrigin(const std::string& origin) {
     return origin.rfind(scheme, 0) == 0 && localHost(origin.substr(scheme.size()));
 }
 
-constexpr std::size_t kMaxUnits = 15;
 constexpr std::size_t kWorkers = 64;       // threads that answer requests
 constexpr int kMaxStreams = 32;            // each open event stream keeps one worker busy
 constexpr std::size_t kMaxBody = 16 * 1024;
@@ -394,8 +393,7 @@ void registerRoutes(httplib::Server& http, Server& app) {
 
     // POST /api/units  (Factory + Decorator + Singleton)
     http.Post("/api/units", [&](const httplib::Request& req, httplib::Response& res) {
-        std::lock_guard<std::mutex> guard(app.mutex); // the limit check and the new unit are one step
-        if (app.center.snapshot().units.size() >= kMaxUnits) return send(res, 400, errorJson("The garage is full"));
+        std::lock_guard<std::mutex> guard(app.mutex); // a restart cannot empty the garage in between
         try {
             std::string id = app.addUnit(jsonString(req.body, "type"), jsonStrings(req.body, "upgrades"));
             for (const auto& unit : app.center.snapshot().units) {
