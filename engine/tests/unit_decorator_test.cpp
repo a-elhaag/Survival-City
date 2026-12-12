@@ -14,6 +14,10 @@ int main() {
     assert(unit->type() == "Ambulance");
     assert(unit->description() == "Ambulance + Oxygen + Heavy Tools + Medical Kit");
 
+    // Each upgrade adds its own capability to what the unit already does.
+    assert((unit->capabilities() == std::vector<std::string>{
+        "Carry the injured", "Help people breathe", "Clear rubble", "Give first aid"}));
+
     // The factory's equip hook accepts a decorator.
     auto truck = UnitFactory::garageFor("FireTruck").prepareUnit(
         [](std::unique_ptr<Unit> plain) -> std::unique_ptr<Unit> {

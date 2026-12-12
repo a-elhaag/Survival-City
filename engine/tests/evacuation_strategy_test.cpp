@@ -22,7 +22,7 @@ static std::string ids(const std::vector<Incident>& incidents) {
 
 int main() {
     const std::vector<Incident> incidents{
-        make("I1", "D1", 2, 50, 30),
+        make("I1", "D1", 3, 50, 30), // severity does not change the order
         make("I2", "D2", 1, 10, 40),
         make("I3", "D3", 3, 20, 20),
         make("I4", "D4", 3, 20, 10),
@@ -34,7 +34,7 @@ int main() {
 
     context.setPlan(std::make_unique<MostCriticalFirst>());
     assert(context.planName() == "MostCriticalFirst");
-    assert(ids(context.prioritize(incidents)) == "I4 I3 I1 I2 "); // less time wins a severity tie
+    assert(ids(context.prioritize(incidents)) == "I4 I3 I1 I2 "); // least time left goes first
 
     context.setPlan(std::make_unique<LargestGroupFirst>());
     assert(context.planName() == "LargestGroupFirst");
