@@ -77,7 +77,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   container.append(renderer.domElement);
 
   const labels = new CSS2DRenderer();
-  Object.assign(labels.domElement.style, { position: "absolute", top: "0", left: "0" });
+  // z-index 0 keeps every label inside this layer, so none can cover the game's panels.
+  Object.assign(labels.domElement.style, { position: "absolute", top: "0", left: "0", zIndex: "0" });
   container.append(labels.domElement);
 
   const controls = new OrbitControls(camera, labels.domElement);
@@ -244,8 +245,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
       const { element } = district.label;
       const kind = KINDS[incident.type];
-      const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}`;
-      const titleText = `${id} · ${incident.type}`;
+      const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}${incident.severe ? " severe" : ""}`;
+      const titleText = `${id} · ${incident.severe ? "SEVERE " : ""}${incident.type}`;
       if (district.title.textContent !== titleText) district.title.textContent = titleText;
       if (district.note.textContent !== incident.note) district.note.textContent = incident.note;
       if (element.className !== name) element.className = name;

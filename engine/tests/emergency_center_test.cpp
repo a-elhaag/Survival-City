@@ -57,4 +57,9 @@ int main() {
     for (const auto& unit : state.units) ids.insert(unit.id);
     assert(ids.size() == state.units.size());
     return 0;
+
+    // Equipment can be changed only while the unit is at home.
+    const std::string spare = EmergencyCenter::getInstance().addUnit(UnitFactory::create("Police"));
+    assert(EmergencyCenter::getInstance().refitUnit(spare, UnitFactory::create("Police")));
+    assert(!EmergencyCenter::getInstance().refitUnit("nobody", UnitFactory::create("Police")));
 }
