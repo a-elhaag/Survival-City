@@ -3,6 +3,7 @@
 const KEY = "survival-city-muted";
 let audio = null;
 let unlocked = false; // true after the first click or key press
+let held = false; // true while the game is paused: clicks must not wake the sound
 const volume = () => { const v = Number(localStorage.getItem("survival-city-volume")); return localStorage.getItem("survival-city-volume") === null || Number.isNaN(v) ? 1 : v; };
 // The player's choices from the Settings panel (shared with the first page).
 const prefs = () => {
@@ -15,7 +16,7 @@ let muted = localStorage.getItem(KEY) === "1";
 function wake() {
   unlocked = true;
   audio ??= new (window.AudioContext || window.webkitAudioContext)();
-  if (audio.state === "suspended") audio.resume();
+  if (audio.state === "suspended" && !held) audio.resume();
   return audio;
 }
 for (const name of ["pointerdown", "keydown"]) {
@@ -302,7 +303,7 @@ const SOUNDS = {
 // The dispatcher: the browser's own text-to-speech, with a radio squelch before and after.
 let speaking = 0;
 function say(text) {
-  if (muted || !unlocked || !prefs().voice || !("speechSynthesis" in window)) return;
+  if (held || muted || !unlocked || !prefs().voice || !("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   SOUNDS.squelch();
   const speech = new SpeechSynthesisUtterance(text);
@@ -519,6 +520,7 @@ export const sound = {
   },
   // Pause the whole soundscape while the game is paused, and bring it back on resume.
   pause(on) {
+    held = on;
     if (audio) (on ? audio.suspend() : audio.resume());
     if ("speechSynthesis" in window) (on ? speechSynthesis.pause() : speechSynthesis.resume());
   },
