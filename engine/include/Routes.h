@@ -29,6 +29,7 @@ struct LogEntry {
     std::string kind;
     std::string text;
     long long seconds; // since the server started
+    std::string district; // empty when the line is not about one district
 };
 
 class ActionLog {
@@ -37,7 +38,7 @@ class ActionLog {
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
 
 public:
-    void add(const std::string& kind, const std::string& text);
+    void add(const std::string& kind, const std::string& text, const std::string& district = "");
     std::vector<LogEntry> all() const;
     // Entries newer than id that are not disasters (disasters travel through the Observer stream).
     std::vector<LogEntry> actionsAfter(std::uint64_t id) const;
@@ -52,9 +53,7 @@ public:
 
     EmergencyCenter& center;
     DisasterSensor sensor;
-    std::shared_ptr<Hospital> hospital;
-    std::shared_ptr<FireStation> fireStation;
-    std::shared_ptr<PoliceStation> police;
+    std::vector<std::shared_ptr<DepartmentObserver>> departments;
     std::shared_ptr<EventStreamObserver> stream;
     EvacuationContext plan;
     OrderManager orders;
@@ -86,6 +85,7 @@ private:
     std::mt19937 random_{std::random_device{}()};
     std::atomic<int> incidentCounter_{0};
     std::mutex randomMutex_;
+    std::mutex simulateMutex_; // one disaster is created at a time
 };
 
 void registerRoutes(httplib::Server& http, Server& app);
