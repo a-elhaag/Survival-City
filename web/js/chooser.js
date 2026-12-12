@@ -93,6 +93,7 @@ export function createChooser(root, { onSend }) {
     card.classList.toggle("severe", Boolean(incident.severe));
     card.replaceChildren(head, needs, make("small", "", "Add units"), add, chosen, make("small", "", "Equipment"), gear);
     if (short) card.append(make("p", "c-wait", `Not enough ${UNIT_TYPES[short]} units at home. Wait, or build one in the Garage.`));
+    else if (incident.severe) card.append(make("p", "c-tip", "Short of vehicles? Add one in the Garage."));
     card.append(send);
   }
 

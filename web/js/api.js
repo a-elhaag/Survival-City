@@ -1,9 +1,9 @@
 // Game rules and fake data. Swap the incident and unit parts for the C++ engine later.
 const DISTRICTS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 const GAME_TIME = 120;
-const MAX_INCIDENTS = 5; // the city gets busier as the day goes on
-const incidentLimit = () => 3 + Math.floor(pressure() * 2.5); // 3 early, up to 5 at night
-const STAR_SCORES = [90, 240, 420];
+const MAX_INCIDENTS = 6; // the city gets busier as the day goes on
+const incidentLimit = () => 4 + Math.floor(pressure() * 2.5); // 4 early, up to 6 at night
+const STAR_SCORES = [400, 700, 1000];
 let nextId = 0;
 let nextUnit = 0;
 
@@ -209,7 +209,7 @@ export function tick(delta) {
   spawnIn -= delta;
   if (spawnIn <= 0) {
     spawn();
-    spawnIn = 11 - 5.5 * pressure();
+    spawnIn = 8 - 4.5 * pressure();
   }
 
   for (const incident of state.incidents) {
