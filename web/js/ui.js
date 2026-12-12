@@ -133,9 +133,10 @@ function showEnd() {
   countUp("end-score", state.score);
   countUp("end-saved", state.saved);
   countUp("end-time", Math.round(dayProgress() * 120), "s");
-  // The rating, in words.
+  // The rating, as three stars.
   const starBox = $("stars");
-  starBox.textContent = `Rating: ${count} of 3`;
+  starBox.setAttribute("aria-label", `Rating: ${count} of 3`);
+  starBox.replaceChildren(...[0, 1, 2].map((i) => Object.assign(document.createElement("span"), { className: i < count ? "star on" : "star", textContent: "★", style: `animation-delay:${0.9 + i * 0.2}s` })));
   if (count) setTimeout(() => sound.play("ding"), 500);
   starBox.hidden = false;
   $("newbest").hidden = !newBest;
@@ -380,7 +381,8 @@ function setPaused(on) {
   city.pause(on);
   sound.pause(on);
   $("paused").hidden = !on;
-  $("pause").textContent = on ? "Resume" : "Pause";
+  $("pause").classList.toggle("paused", on); // shows the play icon
+  $("pause").setAttribute("aria-label", on ? "Resume" : "Pause");
   $("pause").title = on ? "Resume (P)" : "Pause (P)";
 }
 $("pause").addEventListener("click", (event) => { event.stopPropagation(); setPaused(!paused); });
@@ -458,25 +460,30 @@ function drawSettings() {
   }
 }
 const panel = $("settings");
+// The three-lines button slides the menu in and out.
+const drawer = $("drawer");
+function showMenu(open) {
+  drawer.classList.toggle("shut", !open);
+  $("more").setAttribute("aria-expanded", String(open));
+}
+$("more").addEventListener("click", (event) => {
+  event.stopPropagation();
+  panel.classList.add("shut");
+  showMenu(drawer.classList.contains("shut"));
+});
+document.addEventListener("click", () => showMenu(false));
 $("gear").addEventListener("click", (event) => {
   event.stopPropagation();
   drawSettings();
+  showMenu(false);
   panel.classList.toggle("shut");
 });
 panel.addEventListener("click", (event) => event.stopPropagation());
 document.addEventListener("click", () => panel.classList.add("shut"));
-$("s-sound").addEventListener("click", () => { sound.setMuted(!sound.muted); showSound(); drawSettings(); });
+$("s-sound").addEventListener("click", () => { sound.setMuted(!sound.muted); drawSettings(); });
 $("s-volume").addEventListener("input", (event) => saveSettings({ ...settings(), volume: event.target.value / 100 }));
 for (const [id, key] of [["s-music", "music"], ["s-effects", "effects"], ["s-voice", "voice"], ["s-flash", "flashes"]]) {
   $(id).addEventListener("click", () => { saveSettings({ ...settings(), [key]: settings()[key] === false }); drawSettings(); });
 }
 $("s-close").addEventListener("click", () => panel.classList.add("shut"));
 $("s-quit").addEventListener("click", () => { location.href = startPage(); });
-
-const soundButton = $("sound");
-const showSound = () => (soundButton.textContent = sound.muted ? "Sound off" : "Sound on");
-showSound();
-soundButton.addEventListener("click", () => {
-  sound.toggle();
-  showSound();
-});
