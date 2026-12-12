@@ -257,7 +257,9 @@ public:
         incident.type = disaster.type;
         incident.severity = severe ? 3 : app_.roll(1, 2);
         incident.peopleAtRisk = severe ? app_.roll(7, 9) : app_.roll(3, 6);
-        incident.secondsLeft = 40;
+        // The game's waiting time at the start of a day (timeFor in web/js/api.js).
+        // ponytail: the game shortens it later in the day and can pause; the server does neither.
+        incident.secondsLeft = severe ? 98 : 78;
         app_.center.addIncident(incident);
     }
 };

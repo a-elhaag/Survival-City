@@ -56,10 +56,26 @@ int main() {
     std::set<std::string> ids;
     for (const auto& unit : state.units) ids.insert(unit.id);
     assert(ids.size() == state.units.size());
-    return 0;
+
+    // The countdown runs while a call waits, stops once help is on the way, and never goes below zero.
+    Incident slow;
+    slow.id = "T1";
+    slow.secondsLeft = 3;
+    assert(center.addIncident(slow));
+    const std::string crew = center.addUnit(UnitFactory::create("Police"));
+    const auto left = [&] { return center.activeIncidents().back().secondsLeft; };
+    center.tick();
+    assert(left() == 2);
+    assert(center.assignUnit(crew, "T1"));
+    center.tick();
+    assert(left() == 2);
+    assert(center.releaseUnit(crew));
+    for (int i = 0; i < 5; ++i) center.tick();
+    assert(left() == 0);
 
     // Equipment can be changed only while the unit is at home.
     const std::string spare = EmergencyCenter::getInstance().addUnit(UnitFactory::create("Police"));
     assert(EmergencyCenter::getInstance().refitUnit(spare, UnitFactory::create("Police")));
     assert(!EmergencyCenter::getInstance().refitUnit("nobody", UnitFactory::create("Police")));
+    return 0;
 }

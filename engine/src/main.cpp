@@ -1,6 +1,6 @@
 // Survival City server: starts the HQ with its five starting units, the disaster timer and the HTTP routes.
 //   ./survival_server [--port=8080] [--interval=15] [--web=../web] [--host=127.0.0.1] [--allow-origin=https://you.github.io]
-// --interval is the seconds between random disasters (0 turns the timer off).
+// --interval is the seconds between random disasters (0 turns them off).
 // --web serves the game page from the same address, so http://localhost:8080/ works on its own.
 #include "Routes.h"
 
@@ -72,13 +72,12 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
 
-    // The disaster timer: the sensor detects a random disaster every few seconds.
+    // The clock: counts down waiting calls every second and, if asked, raises a disaster every `interval` seconds.
     std::thread timer([&] {
-        while (interval > 0 && !stopping) {
-            for (int waited = 0; waited < interval * 10 && !stopping; ++waited) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
-            }
-            if (!stopping) app.simulate();
+        for (int tenths = 1; !stopping; ++tenths) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (tenths % 10 == 0) app.center.tick();
+            if (interval > 0 && tenths % (interval * 10) == 0) app.simulate();
         }
     });
 

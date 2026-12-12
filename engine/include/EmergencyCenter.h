@@ -118,6 +118,14 @@ public:
         return active;
     }
 
+    // One second of game time: every call still waiting for help gets closer to its deadline.
+    void tick() {
+        std::lock_guard<std::mutex> guard(mutex_);
+        for (auto& incident : incidents_) {
+            if (!incident.resolved && !incident.assignedUnit && incident.secondsLeft > 0) --incident.secondsLeft;
+        }
+    }
+
     // Closes an incident and frees the unit assigned to it. False if unknown or already resolved.
     bool resolveIncident(const std::string& incidentId) {
         std::lock_guard<std::mutex> guard(mutex_);
