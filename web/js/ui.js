@@ -470,7 +470,7 @@ $("s-volume").addEventListener("input", (event) => saveSettings({ ...settings(),
 for (const [id, key] of [["s-music", "music"], ["s-effects", "effects"], ["s-voice", "voice"], ["s-flash", "flashes"]]) {
   $(id).addEventListener("click", () => { saveSettings({ ...settings(), [key]: settings()[key] === false }); drawSettings(); });
 }
-$("s-reset").addEventListener("click", () => { saveSettings({ ...DEFAULTS }); sound.setMuted(false); showSound(); drawSettings(); });
+$("s-close").addEventListener("click", () => panel.classList.add("shut"));
 $("s-quit").addEventListener("click", () => { location.href = startPage(); });
 
 const soundButton = $("sound");

@@ -124,10 +124,10 @@
 
   <button class="menu" id="gear" type="button" aria-label="Settings" title="Settings">Settings</button>
   <div class="settings shut" id="panel">
+    <button class="sclose" id="set-close" type="button" aria-label="Close settings" title="Close">✕</button>
     <h2>Settings</h2>
     <div class="srow"><span>Sound<small>Turn all sound on or off</small></span><button class="switch" id="set-sound" type="button" aria-label="Sound"></button></div>
     <div class="srow"><span>Volume<small>How loud it is</small></span><input class="slider" id="set-volume" type="range" min="0" max="100" step="5"></div>
-    <button class="sbtn" id="set-reset" type="button">Back to normal</button>
   </div>
   <div class="wipe" id="wipe"></div>
 
@@ -316,7 +316,7 @@
     document.addEventListener("click", () => $("panel").classList.add("shut"));
     $("set-sound").onclick = () => { startSound(); setMuted(!muted); };
     $("set-volume").oninput = (event) => { settings.volume = event.target.value / 100; saveSettings(); applyVolume(); };
-    $("set-reset").onclick = () => { settings.volume = 0.8; saveSettings(); setMuted(false); };
+    $("set-close").onclick = () => $("panel").classList.add("shut");
     showSettings();
 
     // ---- Page 1 -> page 2 -> the game ----
