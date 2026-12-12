@@ -773,8 +773,44 @@ body {
 /* The end screen: nothing from the game behind it, three stars and one score card */
 #app:has(#screen:not([hidden])) > :is(.stats, .tools, .settings, .garage, .playbook, .undo, .hint, .alerts, .banner, .rewind),
 #app:has(#screen:not([hidden])) #view :is(.tag, .sign) { visibility: hidden; }
-#screen.over { background: radial-gradient(ellipse at center, rgb(60 8 14 / 0.82), rgb(8 2 4 / 0.97)); }
-#screen .tiles { gap: 0; max-width: 520px; margin-inline: auto; border-radius: 18px; background: rgb(0 0 0 / 0.45); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); }
-#screen .tile { background: none; box-shadow: none; border-radius: 0; backdrop-filter: none; }
-#screen .tile + .tile { border-left: 1px solid rgb(255 255 255 / 0.14); }
-#screen .skyline { height: 14%; }
+/* The end of the day: a mission report in the game's warm white, dark ink and blue */
+#screen.over, #screen.win { background: rgb(242 227 213 / 0.45); }
+#screen :is(.glow, .smoke, .skyline), #screen .fx.embers { display: none; }
+#screen.over .card.end, #screen.win .card.end { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 14px; width: min(92vw, 460px); max-height: calc(100% - 24px); overflow: hidden auto; padding: 18px 26px 0; border-radius: 24px; background: #fffaf4; color: #2b2926; text-align: center; box-shadow: 0 6px 0 #ddcfbf, 0 26px 60px rgb(80 55 30 / 0.28); animation: rise 0.5s cubic-bezier(.2, 1.2, .4, 1); }
+#screen .card.end > * { flex: none; }
+#screen .rp-head { display: grid; justify-items: center; gap: 4px; }
+#screen .rp-from { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #2f6fb0; }
+#screen .card.end h1 { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.3em; margin: 0; font-size: clamp(32px, 6vw, 44px); line-height: 1; animation: none; }
+#screen .card.end .t-letter { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 900; color: #2b2926; text-shadow: none; }
+#screen .card.end .t-line:nth-child(2) .t-letter { color: #2f6fb0; }
+#screen .rp-outcome { margin: 0; padding: 5px 16px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+#screen .rp-outcome.good { background: #e3f3e8; color: #1d7a42; }
+#screen .rp-outcome.warn { background: #fdf0d0; color: #8a5a00; }
+#screen .rp-outcome.bad { background: #fde4e1; color: #b3322a; }
+#screen .card.end .end-sub { display: block; margin: 0; max-width: 34em; font: 14px/1.5 ui-monospace, Menlo, monospace; color: #5d574f; text-shadow: none; }
+#screen .card.end .stars { display: flex; gap: 8px; margin: 0; font-size: 26px; line-height: 1; }
+#screen .card.end .star { color: #e8ddcf; text-shadow: none; }
+#screen .card.end .star.on { color: #f4a72c; }
+#screen .rp-why { margin: 0; font-size: 12px; color: #7d746a; }
+#screen .card.end .rank { display: block; margin: 0; padding: 4px 12px; background: #f2e3d5; color: #7a5a35; font-size: 11px; }
+#screen .rp-score { display: grid; justify-items: center; padding: 10px; border-radius: 12px; background: #e6f0fa; box-shadow: inset 0 0 0 1px #c5daf0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #2f6fb0; animation: arrive 0.5s 0.4s backwards; }
+#screen .rp-score > b { font-size: 40px; line-height: 1.1; }
+#screen .rp-score span b { text-transform: none; }
+/* The buttons stay in view while the report scrolls */
+#screen .card.end .choices { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 -26px; padding: 14px 26px 18px; background: #fffaf4; box-shadow: 0 -8px 14px -10px rgb(80 55 30 / 0.35); }
+#screen .card.end .choices button { min-width: 0; padding: 11px 20px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 800; color: #2b2926; background: #fff; box-shadow: inset 0 0 0 2px #e3d8ca; }
+#screen .card.end .choices #start { min-width: 210px; font-size: 17px; color: #fff; background: linear-gradient(#4a8fd0, #2f6aa8); box-shadow: 0 4px 0 #1d4a78; }
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 480px) { #screen .card.end .choices #start { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { #screen .rp-score { animation: none; } }
+/* New best score: a soft gold ribbon that suits the warm card */
+#screen .card.end .newbest { padding: 6px 18px; font-size: 12px; letter-spacing: 1.5px; color: #8a5200; background: linear-gradient(#fff6da, #ffe7a8); box-shadow: inset 0 0 0 2px #f4b83c, 0 3px 0 #e0a52c; animation: pop 0.5s 0.9s backwards; }
+#screen .card.end .newbest::before { content: "🏆 "; }
+/* Light polish: a blue stripe, roomier spacing, stars with the middle one raised, one badge less */
+#screen.over .card.end, #screen.win .card.end { gap: 16px; border-top: 8px solid #2f6fb0; }
+#screen .rp-head { gap: 7px; }
+#screen .card.end .stars { gap: 12px; align-items: flex-end; margin-top: 4px; font-size: 34px; }
+#screen .card.end .star:nth-child(2) { font-size: 1.35em; margin: 0 0 4px; }
+#screen .card.end .rank { padding: 0; background: none; color: #a08463; letter-spacing: 2px; }
+#screen .rp-score { padding: 14px; border-radius: 18px; background: linear-gradient(#eef6fd, #deecf9); }
+#screen .rp-score > b { font-size: 48px; }

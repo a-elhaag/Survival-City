@@ -71,18 +71,8 @@ function drawPlaybook() {
 }
 
 // ---- The end screen: stats count up, stars pop in one by one, embers or confetti fall ----
+
 const RANKS = ["Rookie Commander", "Field Officer", "Chief Commander", "Legendary Hero"];
-const LOSE_LINES = [
-  "The sirens fell silent. The city needed you.",
-  "Too many calls went unanswered. Even heroes have bad days.",
-  "The city is in ruins... but every great commander rises again.",
-];
-const WIN_LINES = [
-  "Every light is still on. Thank you, commander.",
-  "A whole day, and the city is still standing!",
-  "You kept the city safe from morning to night.",
-];
-const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 function countUp(id, to, suffix = "", ms = 1100) {
   const element = $(id);
@@ -111,9 +101,21 @@ function fallingBits(lost) {
   }
 }
 
+// What HQ says about the day. danger: people who were not reached.
+function hqMessage(danger, lost, count) {
+  const people = `${danger} ${danger === 1 ? "person" : "people"}`;
+  if (lost) return `Critical situation, Commander. ${people} did not get help in time.`;
+  if (danger) return `Good effort, Commander, but ${people} ${danger === 1 ? "is" : "are"} still in danger.`;
+  if (count === 3) return "Excellent response! Your teams controlled every emergency.";
+  return "Well done, Commander. Everyone got help.";
+}
+
+const item = (tag, props) => Object.assign(document.createElement(tag), props);
+
 function showEnd() {
   const count = stars();
   const lost = !state.hearts;
+  const danger = Math.max(0, state.calls.reduce((total, call) => total + call.people, 0) - state.saved);
   const newBest = state.score > best() && state.score > 0;
   $("screen").classList.toggle("over", lost);
   $("screen").classList.toggle("win", !lost);
@@ -123,29 +125,37 @@ function showEnd() {
   // The title slams in letter by letter.
   const words = lost ? ["GAME", "OVER"] : ["DAY", "COMPLETE!"];
   $("title").replaceChildren(...words.map((word, w) => {
-    const line = document.createElement("span");
-    line.className = "t-line";
-    line.append(...[...word].map((letter, i) => Object.assign(document.createElement("span"), { className: "t-letter", textContent: letter, style: `animation-delay:${(0.15 + w * 0.5 + i * 0.07).toFixed(2)}s` })));
+    const line = item("span", { className: "t-line" });
+    line.append(...[...word].map((letter, i) => item("span", { className: "t-letter", textContent: letter, style: `animation-delay:${(0.15 + w * 0.3 + i * 0.05).toFixed(2)}s` })));
     return line;
   }));
+  set("outcome", lost ? "Mission Failed" : danger ? "Partial Success" : "Mission Completed");
+  $("outcome").className = `rp-outcome ${lost ? "bad" : danger ? "warn" : "good"}`;
+  set("end-sub", hqMessage(danger, lost, count));
   set("rank", `Rank: ${RANKS[count]}`);
-  set("end-sub", pickOne(lost ? LOSE_LINES : WIN_LINES));
-  countUp("end-score", state.score);
-  countUp("end-saved", state.saved);
-  countUp("end-time", Math.round(dayProgress() * 120), "s");
-  // The rating, as three stars.
+
+  // Stars come from the score; the line under them says why.
   const starBox = $("stars");
   starBox.setAttribute("aria-label", `Rating: ${count} of 3`);
-  starBox.replaceChildren(...[0, 1, 2].map((i) => Object.assign(document.createElement("span"), { className: i < count ? "star on" : "star", textContent: "★", style: `animation-delay:${0.9 + i * 0.2}s` })));
-  if (count) setTimeout(() => sound.play("ding"), 500);
+  starBox.replaceChildren(...[0, 1, 2].map((i) => item("span", { className: i < count ? "star on" : "star", textContent: "★" })));
   starBox.hidden = false;
+  if (count) setTimeout(() => sound.play("ding"), 500);
+  set("why", [
+    "No star yet: reach 400 points for the first one.",
+    "Basic performance: 400 points reached. Next star at 700.",
+    "Good performance: 700 points reached. Next star at 1000.",
+    "Excellent performance: 1000 points reached.",
+  ][count]);
+
+  countUp("end-score", state.score);
+  countUp("end-time", Math.round(dayProgress() * 120), "s");
   $("newbest").hidden = !newBest;
   set("start", "Play again");
   $("exit").hidden = false;
-  $("ask").hidden = false;
   fallingBits(lost);
   if (state.score > best()) localStorage.setItem(BEST, state.score);
   $("screen").hidden = false;
+  $("screen").querySelector(".card").scrollTop = 0;
 }
 
 // Garage panel: build units (Factory) and add equipment (Decorator).
@@ -342,7 +352,6 @@ function begin() {
   drawGarage();
   $("screen").hidden = true;
   $("exit").hidden = true;
-  $("ask").hidden = true;
   render();
 }
 $("start").addEventListener("click", begin);
