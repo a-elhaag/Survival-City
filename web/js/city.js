@@ -20,9 +20,9 @@ const DISTRICTS = {
 };
 const BASE_COLORS = ["#cfd8e3", "#efe3cb", "#ddc29c", "#c9987f", "#b7c3bd", "#e6e1d8"];
 const KINDS = {
-  Fire: { css: "fire", icon: "🔥" },
-  Earthquake: { css: "quake", icon: "🏚️" },
-  Flood: { css: "flood", icon: "🌊" },
+  Fire: { css: "fire" },
+  Earthquake: { css: "quake" },
+  Flood: { css: "flood" },
 };
 const WHITE = new THREE.Color("#ffffff");
 const ROOF = 0.3; // how far roofs are lightened towards white
@@ -77,7 +77,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
   container.append(renderer.domElement);
 
   const labels = new CSS2DRenderer();
-  Object.assign(labels.domElement.style, { position: "absolute", top: "0", left: "0" });
+  // z-index 0 keeps every label inside this layer, so none can cover the game's panels.
+  Object.assign(labels.domElement.style, { position: "absolute", top: "0", left: "0", zIndex: "0" });
   container.append(labels.domElement);
 
   const controls = new OrbitControls(camera, labels.domElement);
@@ -244,8 +245,8 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
       const { element } = district.label;
       const kind = KINDS[incident.type];
-      const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}`;
-      const titleText = `${id} · ${incident.type}`;
+      const name = `tag ${kind.css}${incident.urgent ? " urgent" : ""}${incident.severe ? " severe" : ""}`;
+      const titleText = `${id} · ${incident.severe ? "SEVERE " : ""}${incident.type}`;
       if (district.title.textContent !== titleText) district.title.textContent = titleText;
       if (district.note.textContent !== incident.note) district.note.textContent = incident.note;
       if (element.className !== name) element.className = name;
@@ -368,13 +369,15 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     }
   }
 
+  let closeness = 1, heading = null; // set by fly()
   // Lean towards the action when there is nothing left to click.
   let zoom = 1;
   const goal = new THREE.Vector3();
   const shift = new THREE.Vector3();
   function follow(delta) {
     const spots = rescuers.focus();
-    const busy = spots.length > 0 && !Object.keys(districts).some(canHelp);
+    // after fly() the view stays on its spot instead of following the vehicles
+    const busy = closeness === 1 && spots.length > 0 && !Object.keys(districts).some(canHelp);
     goal.copy(target);
     if (busy) {
       shift.set(0, 0, 0);
@@ -385,8 +388,14 @@ export function createCity(container, { canHelp, onBuildingClick }) {
     shift.copy(goal).sub(controls.target).multiplyScalar(blend);
     controls.target.add(shift);
     camera.position.add(shift);
-    const next = zoom + ((busy ? 0.72 : 1) - zoom) * blend;
+    // Once the entrance has flown closer, that distance stays; otherwise a rescue pulls the view in.
+    const next = zoom + ((closeness < 1 ? closeness : busy ? 0.72 : 1) - zoom) * blend;
     camera.position.sub(controls.target).multiplyScalar(next / zoom).add(controls.target);
+    if (heading !== null) {
+      const view = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      view.theta += Math.atan2(Math.sin(heading - view.theta), Math.cos(heading - view.theta)) * blend;
+      camera.position.setFromSpherical(view).add(controls.target);
+    }
     zoom = next;
   }
 
@@ -455,5 +464,13 @@ export function createCity(container, { canHelp, onBuildingClick }) {
 
   const pause = (on) => (paused = on);
 
-  return { pause, attract, setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
+  // The entrance pages: glide to another spot, from closer (under 1) and from a chosen side (degrees).
+  const fly = (spot, close = 1, side = null) => {
+    target.set(...spot);
+    closeness = close;
+    heading = side === null ? null : THREE.MathUtils.degToRad(side);
+    controls.minDistance = Math.min(55, 70 * close);
+  };
+
+  return { pause, attract, fly, setIncidents, popup, rescue, undo, collapse, reset, setDay: (progress) => (dayGoal = progress) };
 }

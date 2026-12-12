@@ -61,6 +61,18 @@ public:
         return id;
     }
 
+    // Swaps in a freshly equipped unit under the same id. Only a unit that is at home can be refitted.
+    bool refitUnit(const std::string& id, std::unique_ptr<Unit> unit) {
+        if (!unit) throw std::invalid_argument("Missing unit");
+        std::lock_guard<std::mutex> guard(mutex_);
+        for (auto& record : units_) {
+            if (record.id != id || record.incident) continue;
+            record.unit = std::move(unit);
+            return true;
+        }
+        return false;
+    }
+
     // Removes a unit. Returns false if the id is unknown.
     bool removeUnit(const std::string& id) {
         std::lock_guard<std::mutex> guard(mutex_);

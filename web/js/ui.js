@@ -1,15 +1,14 @@
-import { state, UNIT_TYPES, UPGRADES, describe, startGame, dayProgress, dayName, units, stars, tick, canHelp, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
+import { state, UNIT_TYPES, startGame, dayProgress, dayName, units, stars, tick, waitingAt, rescued, teamHome, canUndo, PLANS, setPlan, rescueOrder } from "./api.js";
 import { createCity } from "./city.js";
 import { request, subscribe, ready } from "./engine.js";
 import { sound } from "./sound.js";
+import { createChooser } from "./chooser.js";
 
 const $ = (id) => document.getElementById(id);
-// Pressing a building asks for help. Waiting calls are served by priority (the current playbook),
-// so the neediest place always gets the next free team, and the pressed one follows.
-const requested = new Set();
-const canRequest = (district) => state.phase === "playing" && !paused && !requested.has(district) &&
-  state.incidents.some((incident) => incident.district === district && !incident.assigned);
+// Pressing a district with a call opens the card where the player picks the team.
+const canRequest = (district) => !paused && Boolean(waitingAt(district));
 const city = createCity($("view"), { canHelp: canRequest, onBuildingClick });
+const chooser = createChooser($("app"), { onSend: dispatchTo });
 let last = null;
 
 function set(id, text) {
@@ -28,9 +27,9 @@ function render() {
   sound.tension(state.incidents.length / 4, dayProgress() > 0.6);
   sound.hazards(state.phase === "playing" && state.incidents.some((i) => i.type === "Fire"), state.phase === "playing" && state.incidents.some((i) => i.type === "Flood"));
   sound.engine(out ? 0.3 + 0.7 * Math.min(1, out / 9) : 0);
-  set("hearts", "❤️".repeat(state.hearts) + "🤍".repeat(3 - state.hearts));
+  set("hearts", `Lives ${state.hearts}`);
   $("undo").disabled = !canUndo();
-  set("combo", `🔥 Combo x${state.combo}`);
+  set("combo", `Combo x${state.combo}`);
   $("combo").hidden = state.combo < 2;
   drawPlaybook();
   $("vignette").classList.toggle("on", state.phase === "playing" && !paused && settings().flashes !== false && state.incidents.some((incident) => !incident.assigned && 1 - incident.left / incident.total > 0.65));
@@ -41,10 +40,11 @@ function render() {
       ...incident,
       danger,
       seconds: Math.max(0, Math.ceil(incident.left)),
-      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} ${requested.has(incident.district) ? "Team coming" : "Help!"} · ${incident.people} trapped`,
+      note: incident.assigned ? "Rescuing…" : `#${order.indexOf(incident) + 1} Help! · ${incident.people} trapped`,
       urgent: !incident.assigned && danger > 0.65,
     };
   }));
+  chooser.update();
 }
 
 // Strategy: three playbook cards. The chosen one lifts, and the rescue order re-sorts.
@@ -120,7 +120,6 @@ function showEnd() {
   sound.music(false);
   sound.play(lost ? "gameover" : "win");
   sound.say(lost ? "Game over. The city needed you." : "Day complete. Well done, commander.");
-  set("end-emoji", lost ? "🏚️" : count === 3 ? "👑" : "🏙️");
   // The title slams in letter by letter.
   const words = lost ? ["GAME", "OVER"] : ["DAY", "COMPLETE!"];
   $("title").replaceChildren(...words.map((word, w) => {
@@ -134,18 +133,13 @@ function showEnd() {
   countUp("end-score", state.score);
   countUp("end-saved", state.saved);
   countUp("end-time", Math.round(dayProgress() * 120), "s");
-  // Stars pop in one at a time, each with a little tick.
+  // The rating, in words.
   const starBox = $("stars");
-  starBox.replaceChildren(...[0, 1, 2].map((i) => {
-    const star = Object.assign(document.createElement("span"), { textContent: i < count ? "★" : "☆" });
-    star.className = i < count ? "star on" : "star";
-    star.style.animationDelay = `${0.5 + i * 0.35}s`;
-    if (i < count) setTimeout(() => sound.play("ding"), (0.5 + i * 0.35) * 1000);
-    return star;
-  }));
+  starBox.textContent = `Rating: ${count} of 3`;
+  if (count) setTimeout(() => sound.play("ding"), 500);
   starBox.hidden = false;
   $("newbest").hidden = !newBest;
-  set("start", "▶ Play again");
+  set("start", "Play again");
   $("exit").hidden = false;
   $("ask").hidden = false;
   fallingBits(lost);
@@ -154,45 +148,31 @@ function showEnd() {
 }
 
 // Garage panel: build units (Factory) and add equipment (Decorator).
-// Garage: pick a unit type and its equipment, then press Create Unit (POST /api/units).
-const choice = { type: "Ambulance", upgrades: [] };
+// Garage: add a vehicle (POST /api/units) and see how many of each are at home.
 function drawGarage() {
-  const panel = $("garage");
-  if (panel.hidden) return;
-  const make = (text, className, onclick) => Object.assign(document.createElement("button"), { textContent: text, className, onclick });
-  const row = (title, items) => {
-    const box = document.createElement("div");
-    const label = Object.assign(document.createElement("small"), { textContent: title });
-    const line = document.createElement("div");
-    line.className = "chips";
-    line.append(...items);
-    box.append(label, line);
-    return box;
-  };
-  $("build").replaceChildren(
-    row("Unit type", Object.entries(UNIT_TYPES).map(([type, name]) =>
-      make(name, choice.type === type ? "on" : "", () => { choice.type = type; drawGarage(); }))),
-    row("Equipment", UPGRADES.map((name) =>
-      make(name, choice.upgrades.includes(name) ? "on" : "", () => {
-        choice.upgrades = choice.upgrades.includes(name) ? choice.upgrades.filter((one) => one !== name) : [...choice.upgrades, name];
-        drawGarage();
-      }))),
-    make("Create Unit", "create", async () => {
+  if ($("garage").hidden) return;
+  $("build").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
+    const button = Object.assign(document.createElement("button"), { className: "create", textContent: `Add ${name}` });
+    button.onclick = async () => {
       try {
-        await request("POST", "/api/units", choice);
+        await request("POST", "/api/units", { type, upgrades: [] }); // Factory: the garage builds it
+        $("said").textContent = `New ${name} is ready.`;
       } catch (error) {
-        console.warn(error.message);
+        $("said").textContent = error.message;
       }
       drawGarage();
-      serve(); // the new unit may complete a team for a waiting call
       render();
-    }),
-  );
-  $("fleet").replaceChildren(...state.garage.map((unit) => {
-    const item = document.createElement("li");
-    item.textContent = describe(unit) + (unit.busy ? " · on mission" : "");
-    return item;
+    };
+    return button;
   }));
+  $("fleet").replaceChildren(...Object.entries(UNIT_TYPES).map(([type, name]) => {
+    const mine = state.garage.filter((unit) => unit.type === type);
+    const out = mine.filter((unit) => unit.busy).length;
+    const row = document.createElement("tr");
+    for (const text of [name, mine.length - out, out]) row.append(Object.assign(document.createElement("td"), { textContent: text }));
+    return row;
+  }));
+  $("total").textContent = `${state.garage.length} vehicles`;
 }
 $("menu").addEventListener("click", () => {
   $("garage").hidden = !$("garage").hidden;
@@ -201,14 +181,14 @@ $("menu").addEventListener("click", () => {
 });
 
 // Observer: the screen is one more listener. It shows an alert card and keeps the event log fresh.
-const ALERTS = { disaster: ["🚨", "Disaster alert"], lost: ["💔", "Too late"], rescue: ["✅", "Rescue done"], dispatch: ["🚒", "Team dispatched"], undo: ["⏪", "Order undone"] };
+const ALERTS = { disaster: "Disaster alert", lost: "Too late", rescue: "Rescue done", dispatch: "Team dispatched", undo: "Order undone" };
 // The big game-style announcement across the screen, like "FIRE! DISTRICT D5".
 const SPLASH = {
-  Fire: { color: "#ff6a00", icon: "🔥", word: "FIRE!" },
-  Flood: { color: "#1e90ff", icon: "🌊", word: "FLOOD!" },
-  Earthquake: { color: "#b8864b", icon: "🏚️", word: "EARTHQUAKE!" },
-  rescue: { color: "#22c55e", icon: "🏆", word: "RESCUED!" },
-  lost: { color: "#e11d2e", icon: "💔", word: "TOO LATE!" },
+  Fire: { color: "#ff6a00", word: "FIRE!" },
+  Flood: { color: "#1e90ff", word: "FLOOD!" },
+  Earthquake: { color: "#b8864b", word: "EARTHQUAKE!" },
+  rescue: { color: "#22c55e", word: "RESCUED!" },
+  lost: { color: "#e11d2e", word: "TOO LATE!" },
 };
 function showSplash(event) {
   const kind = event.kind === "disaster" ? SPLASH[event.type] : SPLASH[event.kind];
@@ -216,7 +196,7 @@ function showSplash(event) {
   let sub = event.text;
   if (event.kind === "disaster") {
     const people = event.people ?? state.incidents.find((item) => item.district === event.district)?.people;
-    sub = `DISTRICT ${event.district}${people ? ` · ${people} TRAPPED` : ""}`;
+    sub = `${event.severe ? "SEVERE · " : ""}DISTRICT ${event.district}${people ? ` · ${people} TRAPPED` : ""}`;
   } else if (event.kind === "lost") {
     sub = `${event.district ?? "A DISTRICT"} WAS LOST`.toUpperCase();
   } else {
@@ -244,7 +224,6 @@ function showSplash(event) {
     $("app").classList.add("quake");
   }
 }
-const DISASTER_ICONS = { Fire: "🔥", Flood: "🌊", Earthquake: "🏚️" };
 // Each kind of event has its own sound.
 const EVENT_SOUNDS = { dispatch: "dispatch", undo: "rewind", rescue: "cheer", lost: "sad", unit: "ding", plan: "tick" };
 subscribe((event) => {
@@ -262,7 +241,7 @@ subscribe((event) => {
     card.className = `alert ${event.kind}`;
     const body = document.createElement("div");
     body.className = "a-body";
-    body.append(Object.assign(document.createElement("b"), { textContent: alert[1] }), Object.assign(document.createElement("span"), { textContent: event.text }));
+    body.append(Object.assign(document.createElement("b"), { textContent: alert }), Object.assign(document.createElement("span"), { textContent: event.text }));
     if (event.kind === "disaster") {
       const chips = document.createElement("div");
       chips.className = "chips";
@@ -293,46 +272,26 @@ function drawLog() {
 }
 
 function onBuildingClick(district) {
-  requested.add(district);
-  render();
-  serve();
+  chooser.open(district);
 }
 
-// Sends free teams to waiting calls. The highest priority incident always goes first,
-// even if the player pressed a different building; the pressed ones follow in priority order.
-// `recalled` is a district whose order was just undone: the freed team must not go straight back there.
-async function serve(recalled) {
-  if (serving) return;
-  serving = true;
-  const queue = () => rescueOrder().filter((incident) => incident.district !== recalled);
-  while (requested.size && canHelp(queue()[0]?.district)) {
-    const next = queue()[0];
-    if (next.district !== [...requested][0] && !requested.has(next.district)) {
-      city.popup(next.district, "Most in need: going first");
-    }
-    requested.delete(next.district);
-    await dispatchTo(next.district);
-  }
-  for (const district of [...requested]) {
-    if (!state.incidents.some((incident) => incident.district === district && !incident.assigned)) requested.delete(district);
-  }
-  serving = false;
-}
-let serving = false;
-
-async function dispatchTo(district) {
+async function dispatchTo(district, team) {
   let sent;
   try {
-    sent = await request("POST", "/api/dispatch", { district }); // Command: the order is stored
+    sent = await request("POST", "/api/dispatch", { district, team }); // Command: the order is stored
   } catch (error) {
-    console.warn(error.message);
+    city.popup(district, error.message, true);
     return;
   }
   const incident = state.incidents.find((item) => item.id === sent.incident.id);
   render();
   drawGarage();
   const upgrades = {};
-  sent.units.forEach((unit) => (upgrades[unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase()] = unit.upgrades));
+  for (const unit of sent.units) {
+    const kind = unit.type === "FireTruck" ? "fire" : unit.type.toLowerCase();
+    if (kind in upgrades) upgrades.extra = kind; // a severe call: a second vehicle of this kind follows
+    else upgrades[kind] = unit.upgrades;
+  }
   city.rescue(district, upgrades, {
     onRescued() {
       const points = rescued(incident);
@@ -344,7 +303,6 @@ async function dispatchTo(district) {
       teamHome(incident.crew);
       render();
       drawGarage();
-      serve(); // a team is free again: the next waiting call goes
     },
   });
   render();
@@ -367,7 +325,6 @@ $("undo").addEventListener("click", async () => {
   }
   render();
   drawGarage();
-  serve(undone.incident.district); // the team is free again for the calls still waiting
 });
 
 // Best score is kept in this browser only (the first page shows it too).
@@ -378,7 +335,8 @@ function begin() {
   setPaused(false);
   sound.music(true);
   city.reset();
-  requested.clear();
+  chooser.close();
+  $("said").textContent = "";
   startGame();
   drawGarage();
   $("screen").hidden = true;
@@ -406,9 +364,9 @@ const HURT = () => {
   app.classList.add("hurt");
 };
 const WAVES = {
-  "☀️ Noon": "☀️ Noon: more disasters at once!",
-  "🌇 Evening": "🌇 Evening: the city is getting busier!",
-  "🌙 Night": "🌙 Night falls: last stretch, hold on!",
+  "Noon": "Noon: more disasters at once!",
+  "Evening": "Evening: the city is getting busier!",
+  "Night": "Night falls: last stretch, hold on!",
 };
 let lastName = "";
 let ending = false;
@@ -418,17 +376,19 @@ let paused = false;
 function setPaused(on) {
   if (on === paused || (on && state.phase !== "playing")) return;
   paused = on;
+  if (on) chooser.close();
   city.pause(on);
   sound.pause(on);
   $("paused").hidden = !on;
-  $("pause").textContent = on ? "▶" : "⏸";
+  $("pause").textContent = on ? "Resume" : "Pause";
   $("pause").title = on ? "Resume (P)" : "Pause (P)";
 }
 $("pause").addEventListener("click", (event) => { event.stopPropagation(); setPaused(!paused); });
 $("resume").addEventListener("click", () => setPaused(false));
 $("pause-exit").addEventListener("click", () => { location.href = startPage(); });
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" || event.key.toLowerCase() === "p") setPaused(!paused);
+  if (event.key === "Escape" && chooser.isOpen()) chooser.close();
+  else if (event.key === "Escape" || event.key.toLowerCase() === "p") setPaused(!paused);
 });
 
 function frame(now) {
@@ -438,7 +398,7 @@ function frame(now) {
   if (state.phase === "playing" && !paused) {
     for (const district of tick(delta)) {
       city.collapse(district);
-      city.popup(district, "Too late 💔", true);
+      city.popup(district, "Too late", true);
       HURT();
     }
     render();
@@ -514,7 +474,7 @@ $("s-reset").addEventListener("click", () => { saveSettings({ ...DEFAULTS }); so
 $("s-quit").addEventListener("click", () => { location.href = startPage(); });
 
 const soundButton = $("sound");
-const showSound = () => (soundButton.textContent = sound.muted ? "🔇" : "🔊");
+const showSound = () => (soundButton.textContent = sound.muted ? "Sound off" : "Sound on");
 showSound();
 soundButton.addEventListener("click", () => {
   sound.toggle();

@@ -31,8 +31,8 @@ To run the tests: `cd engine && make test`.
 ## One call from District 3
 
 1. An earthquake hits **D3**. The disaster sensor alerts the hospital, fire station, police, and city display.
-2. At **HQ**, you choose an ambulance and add oxygen and a medical kit. Each upgrade appears on the same unit.
-3. You dispatch the ambulance to D3. If you sent the wrong unit, **Undo** recalls the last dispatched unit if its assignment is still active. The incident still needs a response.
+2. You press **D3**. A card shows what the call needs, for example police, an ambulance and a fire truck with heavy tools. You pick the units and give them that equipment.
+3. **Send** turns on when the team matches. If you change your mind, **Undo** recalls the last team while it is still on its way. A **severe** call asks for an extra vehicle and a medical kit.
 4. A flood hits another district. Switch the evacuation plan from **Nearest First** to **Most Critical First** or **Largest Group First** as priorities change.
 
 ## How the design patterns fit

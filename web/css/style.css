@@ -693,3 +693,68 @@ body {
 .alert .a-body { padding: 9px 12px 11px; }
 .alert { box-shadow: 0 6px 18px rgb(60 45 25 / 0.24); }
 .alert .a-timer { background: var(--accent); }
+
+/* ===== Severe calls, and the card where the team is picked ===== */
+.tag.severe { outline: 3px solid #c62828; outline-offset: 2px; }
+.chooser { position: absolute; z-index: 6; width: 262px; max-height: calc(100% - 56px); overflow-y: auto; display: grid; gap: 7px; padding: 12px;
+  border-radius: 14px; background: #fff; box-shadow: 0 14px 40px rgb(0 0 0 / 0.24); }
+.chooser[hidden] { display: none; }
+.chooser.severe { border: 3px solid #c62828; }
+.chooser .c-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.chooser.severe .c-head b { color: #c62828; }
+.chooser button { padding: 6px 8px; border: 1px solid #ddd6cb; border-radius: 8px; background: #faf8f5; font: inherit; font-size: 12px; color: #222; cursor: pointer; }
+.chooser button:disabled { opacity: 0.45; cursor: default; }
+.chooser button.on { background: #2f6fb0; border-color: #2f6fb0; color: #fff; }
+.chooser .c-close, .chooser .c-drop { padding: 1px 7px; }
+.chooser .c-needs { list-style: none; display: grid; gap: 3px; font-size: 12px; }
+.chooser .c-needs li.done { color: #17703a; }
+.chooser small { color: #77716a; font-size: 10px; }
+.chooser .c-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.chooser .c-row button { flex: 1; }
+.chooser .c-team { display: flex; flex-wrap: wrap; gap: 5px; min-height: 26px; align-items: center; }
+.chooser .c-team span { display: inline-flex; gap: 2px; padding: 2px; border: 2px solid transparent; border-radius: 10px; }
+.chooser .c-team span.on { border-color: #2f6fb0; }
+.chooser .c-wait { font-size: 11px; color: #b3261e; }
+.chooser .c-tip { font-size: 11px; color: #6f6961; }
+.chooser .c-missing { font-size: 12px; font-weight: 600; color: #94500c; }
+.chooser .c-send { padding: 9px; background: #2f6fb0; border-color: #2f6fb0; color: #fff; font-weight: 700; }
+
+/* ===== Garage: what it is for, three add buttons, and a count of each vehicle ===== */
+.garage .about { margin-bottom: 8px; font-size: 11px; line-height: 15px; color: #6f6961; }
+.garage .said { min-height: 16px; margin: 6px 0; font-size: 11px; font-weight: 600; color: #17703a; }
+.garage button.create:disabled { opacity: 0.45; cursor: default; }
+.garage .fleet { width: 100%; border-collapse: collapse; font-size: 12px; }
+.garage .fleet th { padding: 4px 6px; border-bottom: 1px solid #e6e0d6; color: #77716a; font-size: 10px; font-weight: 600; text-align: right; }
+.garage .fleet td { padding: 6px; border-bottom: 1px solid #f0ebe3; text-align: right; }
+.garage .fleet th:first-child, .garage .fleet td:first-child { text-align: left; }
+.garage .total { margin-top: 6px; font-size: 11px; color: #77716a; }
+
+/* ===== The game uses words, not icons ===== */
+.tools { position: absolute; top: 9px; right: 9px; z-index: 1; display: flex; gap: 6px; }
+.tools .menu { position: static; width: auto; height: 30px; padding: 0 11px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.stats { right: 310px; }
+.stats .pill .lbl { display: inline; }
+.card.end .stars { font-size: 18px; font-weight: 700; color: #ffd400; }
+@media (max-width: 760px) { .stats { right: 9px; top: 46px; } }
+
+/* ===== Fitting every screen size ===== */
+.choosing .playbook, .choosing .undo, .choosing .hint { visibility: hidden; }
+.chooser .c-send { position: sticky; bottom: -12px; } /* always reachable, even when the card scrolls */
+@media (max-width: 760px) { .undo { bottom: 112px; } } /* clear of the plan cards, even with two-line names */
+@media (max-height: 560px) {
+  .chooser { gap: 4px; padding: 8px; }
+  .chooser button { padding: 3px 7px; }
+  .chooser .c-send { padding: 6px; bottom: -8px; }
+}
+/* Short and wide (a phone on its side): two columns, so the whole card fits without scrolling. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .chooser { width: min(520px, calc(100% - 16px)); grid-template-columns: 1fr 1fr; column-gap: 12px; align-content: start; }
+  .chooser .c-head, .chooser .c-wait, .chooser .c-tip, .chooser .c-missing, .chooser .c-send { grid-column: 1 / -1; }
+  .chooser .c-needs { grid-column: 1; grid-row: 2 / 4; }
+  .chooser .c-needs + small { grid-column: 2; grid-row: 2; }
+  .chooser .c-needs + small + .c-row { grid-column: 2; grid-row: 3; }
+  .chooser .c-team { grid-column: 1; grid-row: 4 / 6; align-content: start; }
+  .chooser .c-team + small { grid-column: 2; grid-row: 4; }
+  .chooser .c-team + small + .c-row { grid-column: 2; grid-row: 5; }
+}
+.chooser .c-send:disabled { opacity: 1; background: #a9c2dc; border-color: #a9c2dc; }
