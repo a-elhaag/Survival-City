@@ -812,3 +812,13 @@ body {
 #screen .card.end .star:nth-child(2) { font-size: 1.35em; margin: 0 0 4px; }
 #screen .rp-score { padding: 14px; border-radius: 18px; background: linear-gradient(#eef6fd, #deecf9); }
 #screen .rp-score > b { font-size: 48px; }
+
+/* The Garage closes with the same ✕ as Settings. It stays in the corner while the list scrolls. */
+.garage .sclose { position: sticky; top: 0; float: right; flex: none; width: 28px; height: 28px; margin: 0 -3px 0 0; transform: translateY(-6px); padding: 0; border: 0; border-radius: 8px; background: none; color: #777; font: inherit; font-size: 16px; }
+.garage .sclose:hover { background: #f1ece5; color: #222; }
+
+/* "Garage full": a soft gold note, not a raw error */
+.garage .said.full { padding: 8px 10px; border-radius: 10px; background: #fff4d6; box-shadow: inset 0 0 0 1px #f4c45a; color: #8a5200; line-height: 1.4; text-align: center; }
+
+/* Exit sits last in the ☰ menu, set apart by a line and red words */
+.drawer .leave { border-top: 1px solid #eee; border-radius: 0 0 9px 9px; color: #c0392b; }
