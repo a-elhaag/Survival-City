@@ -34,6 +34,7 @@
       <div class="drawer shut" id="drawer">
         <button type="button" id="gear">Settings</button>
         <button type="button" id="menu">Garage</button>
+        <button class="leave" type="button" id="s-quit">Exit</button>
       </div>
     </div>
     <aside class="settings shut" id="settings">
@@ -45,11 +46,11 @@
       <div class="srow"><span>Sound effects<small>Sirens, engines, fire, water</small></span><button class="switch" id="s-effects" type="button" aria-label="Sound effects"></button></div>
       <div class="srow"><span>Dispatcher voice<small>Reads out each disaster</small></span><button class="switch" id="s-voice" type="button" aria-label="Dispatcher voice"></button></div>
       <div class="srow"><span>Screen flashes<small>Colour flashes and screen shake</small></span><button class="switch" id="s-flash" type="button" aria-label="Screen flashes"></button></div>
-      <button class="sbtn quit" id="s-quit" type="button">Exit</button>
     </aside>
     <aside class="garage" id="garage" hidden>
+      <button class="sclose" id="g-close" type="button" aria-label="Close garage" title="Close">✕</button>
       <h2>Garage</h2>
-      <p class="about">Add vehicles so you have more teams to send. You give them equipment on the district's card.</p>
+      <p class="about">Add vehicles so you have more teams to send. <b>Max 15 vehicles.</b> You give them equipment on the district's card.</p>
       <div class="build" id="build"></div>
       <p class="said" id="said" role="status"></p>
       <table class="fleet">

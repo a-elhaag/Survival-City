@@ -165,8 +165,12 @@ function drawGarage() {
       try {
         await request("POST", "/api/units", { type, upgrades: [] }); // Factory: the garage builds it
         $("said").textContent = `New ${name} is ready.`;
+        $("said").classList.remove("full");
       } catch (error) {
-        $("said").textContent = error.message;
+        // The server answers with JSON text: show words a player understands instead.
+        const full = /full/i.test(error.message);
+        $("said").textContent = full ? "Garage full" : "Could not add the vehicle. Please try again.";
+        $("said").classList.toggle("full", full);
       }
       drawGarage();
       render();
@@ -491,5 +495,6 @@ $("s-volume").addEventListener("input", (event) => saveSettings({ ...settings(),
 for (const [id, key] of [["s-music", "music"], ["s-effects", "effects"], ["s-voice", "voice"], ["s-flash", "flashes"]]) {
   $(id).addEventListener("click", () => { saveSettings({ ...settings(), [key]: settings()[key] === false }); drawSettings(); });
 }
+$("g-close").addEventListener("click", () => { $("garage").hidden = true; });
 $("s-close").addEventListener("click", () => panel.classList.add("shut"));
 $("s-quit").addEventListener("click", () => { location.href = startPage(); });
