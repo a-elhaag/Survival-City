@@ -5,8 +5,10 @@
 #include <type_traits>
 #include <vector>
 
-static_assert(!std::is_copy_constructible_v<EmergencyCenter>);
-static_assert(!std::is_move_constructible_v<EmergencyCenter>);
+using namespace std;
+
+static_assert(!is_copy_constructible_v<EmergencyCenter>);
+static_assert(!is_move_constructible_v<EmergencyCenter>);
 
 int main() {
     auto& first = EmergencyCenter::getInstance();
@@ -17,7 +19,7 @@ int main() {
     assert(center.snapshot().units.empty());
     assert(!center.findFreeUnit());
 
-    std::string ambulance = center.addUnit(UnitFactory::create("Ambulance"));
+    string ambulance = center.addUnit(UnitFactory::create("Ambulance"));
     assert(center.findFreeUnit() == ambulance);
     assert(center.snapshot().unitsAvailable == 1);
 
@@ -40,7 +42,7 @@ int main() {
     // Concurrent addUnit: no unit may be lost, every id must be unique.
     constexpr int threads = 8;
     constexpr int perThread = 1000;
-    std::vector<std::thread> workers;
+    vector<thread> workers;
     for (int t = 0; t < threads; ++t) {
         workers.emplace_back([&center] {
             for (int i = 0; i < perThread; ++i) {
@@ -51,9 +53,9 @@ int main() {
     for (auto& worker : workers) worker.join();
 
     StateSnapshot state = center.snapshot();
-    assert(state.units.size() == static_cast<std::size_t>(threads * perThread));
+    assert(state.units.size() == static_cast<size_t>(threads * perThread));
     assert(state.unitsAvailable == state.units.size());
-    std::set<std::string> ids;
+    set<string> ids;
     for (const auto& unit : state.units) ids.insert(unit.id);
     assert(ids.size() == state.units.size());
 
@@ -62,7 +64,7 @@ int main() {
     slow.id = "T1";
     slow.secondsLeft = 3;
     assert(center.addIncident(slow));
-    const std::string crew = center.addUnit(UnitFactory::create("Police"));
+    const string crew = center.addUnit(UnitFactory::create("Police"));
     const auto left = [&] { return center.activeIncidents().back().secondsLeft; };
     center.tick();
     assert(left() == 2);
@@ -74,7 +76,7 @@ int main() {
     assert(left() == 0);
 
     // Equipment can be changed only while the unit is at home.
-    const std::string spare = EmergencyCenter::getInstance().addUnit(UnitFactory::create("Police"));
+    const string spare = EmergencyCenter::getInstance().addUnit(UnitFactory::create("Police"));
     assert(EmergencyCenter::getInstance().refitUnit(spare, UnitFactory::create("Police")));
     assert(!EmergencyCenter::getInstance().refitUnit("nobody", UnitFactory::create("Police")));
     return 0;

@@ -2,9 +2,9 @@
 //   ./survival_server [--port=8080] [--interval=15] [--web=../web] [--host=127.0.0.1] [--allow-origin=https://you.github.io]
 // --interval is the seconds between random disasters (0 turns them off).
 // --web serves the game page from the same address, so http://localhost:8080/ works on its own.
-#include "Routes.h"
-
 #include "../third_party/httplib.h"
+
+#include "Routes.h"
 
 #include <atomic>
 #include <csignal>
@@ -13,8 +13,10 @@
 #include <string>
 #include <thread>
 
+using namespace std;
+
 namespace {
-std::atomic<bool> stopping{false};
+atomic<bool> stopping{false};
 httplib::Server* running = nullptr;
 
 void onSignal(int) {
@@ -22,10 +24,10 @@ void onSignal(int) {
     if (running) running->stop();
 }
 
-std::string option(int argc, char** argv, const std::string& name, const std::string& fallback) {
-    const std::string prefix = "--" + name + "=";
+string option(int argc, char** argv, const string& name, const string& fallback) {
+    const string prefix = "--" + name + "=";
     for (int i = 1; i < argc; ++i) {
-        std::string argument = argv[i];
+        string argument = argv[i];
         if (argument.rfind(prefix, 0) == 0) return argument.substr(prefix.size());
     }
     return fallback;
@@ -34,13 +36,13 @@ std::string option(int argc, char** argv, const std::string& name, const std::st
 
 int main(int argc, char** argv) {
     // Defaults are local-only. A public host sets --host=0.0.0.0 and --allow-origin (Cloud Run gives PORT).
-    const char* envPort = std::getenv("PORT");
-    const char* envOrigin = std::getenv("ALLOW_ORIGIN");
-    int port = std::atoi(option(argc, argv, "port", envPort ? envPort : "8080").c_str());
-    std::string host = option(argc, argv, "host", "127.0.0.1");
-    std::string allowOrigin = option(argc, argv, "allow-origin", envOrigin ? envOrigin : "");
-    int interval = std::atoi(option(argc, argv, "interval", "15").c_str());
-    std::string web = option(argc, argv, "web", "");
+    const char* envPort = getenv("PORT");
+    const char* envOrigin = getenv("ALLOW_ORIGIN");
+    int port = atoi(option(argc, argv, "port", envPort ? envPort : "8080").c_str());
+    string host = option(argc, argv, "host", "127.0.0.1");
+    string allowOrigin = option(argc, argv, "allow-origin", envOrigin ? envOrigin : "");
+    int interval = atoi(option(argc, argv, "interval", "15").c_str());
+    string web = option(argc, argv, "web", "");
 
     Server app;
     // The five starting units from the demo scenario.
@@ -49,7 +51,7 @@ int main(int argc, char** argv) {
     httplib::Server http;
     registerRoutes(http, app, allowOrigin);
     if (!web.empty() && !http.set_mount_point("/", web)) {
-        std::cerr << "Could not serve the web folder: " << web << "\n";
+        cerr << "Could not serve the web folder: " << web << "\n";
         return 1;
     }
 
@@ -64,30 +66,30 @@ int main(int argc, char** argv) {
         setsockopt(sock, SOL_SOCKET, option, reinterpret_cast<const char*>(&yes), sizeof(yes));
     });
     if (!http.bind_to_port(host, port)) { // 127.0.0.1 by default: nobody else on the network can reach it
-        std::cerr << "Could not listen on port " << port << "\n";
+        cerr << "Could not listen on port " << port << "\n";
         return 1;
     }
 
     running = &http;
-    std::signal(SIGINT, onSignal);
-    std::signal(SIGTERM, onSignal);
+    signal(SIGINT, onSignal);
+    signal(SIGTERM, onSignal);
 
     // The clock: counts down waiting calls every second and, if asked, raises a disaster every `interval` seconds.
-    std::thread timer([&] {
+    thread timer([&] {
         for (int tenths = 1; !stopping; ++tenths) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            this_thread::sleep_for(chrono::milliseconds(100));
             if (tenths % 10 == 0) app.center.tick();
             if (interval > 0 && tenths % (interval * 10) == 0) app.simulate();
         }
     });
 
-    std::cout << "Survival City server on http://" << host << ":" << port << "/"
-              << (interval > 0 ? ", a disaster every " + std::to_string(interval) + " s" : ", timer off") << std::endl;
+    cout << "Survival City server on http://" << host << ":" << port << "/"
+              << (interval > 0 ? ", a disaster every " + to_string(interval) + " s" : ", timer off") << endl;
     bool ok = http.listen_after_bind();
     stopping = true;
     timer.join();
     if (!ok) {
-        std::cerr << "The server stopped unexpectedly\n";
+        cerr << "The server stopped unexpectedly\n";
         return 1;
     }
     return 0;

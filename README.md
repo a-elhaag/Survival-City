@@ -11,12 +11,14 @@
 You need a C++17 compiler, `make`, and an internet connection (the browser loads Three.js from a CDN). These steps were tried on macOS.
 
 ```sh
-cd engine
-make
-./build/survival_server --interval=0 --web=../web
+./run.sh
 ```
 
+It builds the engine and serves the game page from the same server. Use `PORT=9000 ./run.sh` for another port.
+
 Open <http://localhost:8080/>. Press Ctrl+C to stop.
+
+`run.sh` passes any extra options to the server.
 
 | Option | Meaning |
 | --- | --- |

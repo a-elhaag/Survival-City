@@ -3,12 +3,14 @@
 #include <cassert>
 #include <thread>
 
+using namespace std;
+
 int main() {
-    auto a = std::make_shared<DispatchAssignment>();
-    auto b = std::make_shared<DispatchAssignment>();
+    auto a = make_shared<DispatchAssignment>();
+    auto b = make_shared<DispatchAssignment>();
     OrderManager orders;
     auto send = [&](auto unit, const char* incident) {
-        return orders.issue(std::make_unique<DispatchCommand>(unit, incident));
+        return orders.issue(make_unique<DispatchCommand>(unit, incident));
     };
     assert(!orders.undoLast());
     assert(send(a, "I3") && send(b, "I5"));
@@ -23,9 +25,9 @@ int main() {
     assert(!orders.undoLast() && a->currentIncident() == "I3");
     assert(b->currentIncident() == "I5" && orders.undoLast());
     assert(later.undo());
-    std::atomic<int> accepted{0};
+    atomic<int> accepted{0};
     auto race = [&] { if (send(a, "I7")) ++accepted; };
-    std::thread first(race), second(race);
+    thread first(race), second(race);
     first.join();
     second.join();
     assert(accepted == 1 && orders.undoLast() && !orders.undoLast());

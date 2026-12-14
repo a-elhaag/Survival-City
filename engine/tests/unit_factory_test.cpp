@@ -1,11 +1,13 @@
 #include "../include/UnitFactory.h"
 #include <cassert>
 
+using namespace std;
+
 int main() {
     const RescueGarage& garage = UnitFactory::garageFor("Fire Truck");
     assert(&garage == &UnitFactory::garageFor("FireTruck"));
     int preparations = 0;
-    auto prepared = garage.prepareUnit([&](std::unique_ptr<Unit> unit) {
+    auto prepared = garage.prepareUnit([&](unique_ptr<Unit> unit) {
         assert(dynamic_cast<FireTruck*>(unit.get()));
         ++preparations;
         return unit;
@@ -23,7 +25,7 @@ int main() {
     assert(dynamic_cast<Police*>(UnitFactory::create("Police").get()));
     for (auto invalid : {"", "Boat"}) {
         try { UnitFactory::create(invalid); }
-        catch (const std::invalid_argument&) { continue; }
+        catch (const invalid_argument&) { continue; }
         return 1;
     }
 }

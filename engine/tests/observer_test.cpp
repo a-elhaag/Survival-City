@@ -6,13 +6,15 @@
 #include <future>
 #include <memory>
 
+using namespace std;
+
 int main()
 {
     DisasterSensor sensor;
-    auto hospital = std::make_shared<Hospital>();
-    auto fireStation = std::make_shared<FireStation>();
-    auto police = std::make_shared<PoliceStation>();
-    auto eventStream = std::make_shared<EventStreamObserver>();
+    auto hospital = make_shared<Hospital>();
+    auto fireStation = make_shared<FireStation>();
+    auto police = make_shared<PoliceStation>();
+    auto eventStream = make_shared<EventStreamObserver>();
 
     sensor.attach(hospital);
     sensor.attach(fireStation);
@@ -32,7 +34,7 @@ int main()
 
     const auto firstBatch = eventStream->waitForEventsAfter(
         0,
-        std::chrono::milliseconds(0));
+        chrono::milliseconds(0));
     assert(firstBatch.size() == 1);
     assert(firstBatch.front().sequence == 1);
     assert(firstBatch.front().disaster.description == earthquake.description);
@@ -62,10 +64,10 @@ int main()
     assert(randomDisaster.district[1] >= '1' && randomDisaster.district[1] <= '6');
     assert(!hospital->notifications().back().description.empty());
 
-    auto waitingBatch = std::async(std::launch::async, [eventStream] {
+    auto waitingBatch = async(launch::async, [eventStream] {
         return eventStream->waitForEventsAfter(
             3,
-            std::chrono::milliseconds(500));
+            chrono::milliseconds(500));
     });
     const Disaster flood{
         DisasterType::Flood,

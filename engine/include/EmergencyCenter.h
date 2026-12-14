@@ -11,31 +11,33 @@
 #include <utility>
 #include <vector>
 
+using namespace std;
+
 enum class DisasterType { Earthquake, Fire, Flood };
 
 struct Incident {
-    std::string id;                          // e.g. "I3"
-    std::string district;                    // "D1" to "D6"
+    string id;                          // e.g. "I3"
+    string district;                    // "D1" to "D6"
     DisasterType type = DisasterType::Earthquake;
     int severity = 1;
     int peopleAtRisk = 0;
     int secondsLeft = 0;                     // countdown in game rules
-    std::optional<std::string> assignedUnit; // unit id, if one is responding
+    optional<string> assignedUnit; // unit id, if one is responding
     bool resolved = false;
 };
 
 struct UnitInfo {
-    std::string id;                          // e.g. "U1"
-    std::string type;                        // Unit::type()
-    std::string description;                 // Unit::description(), e.g. "Ambulance + Oxygen"
-    std::optional<std::string> incident;     // incident id, if dispatched
-    std::vector<std::string> capabilities;   // Unit::capabilities()
+    string id;                          // e.g. "U1"
+    string type;                        // Unit::type()
+    string description;                 // Unit::description(), e.g. "Ambulance + Oxygen"
+    optional<string> incident;     // incident id, if dispatched
+    vector<string> capabilities;   // Unit::capabilities()
 };
 
 struct StateSnapshot {
-    std::vector<UnitInfo> units;
-    std::vector<Incident> incidents;
-    std::size_t unitsAvailable = 0;
+    vector<UnitInfo> units;
+    vector<Incident> incidents;
+    size_t unitsAvailable = 0;
 };
 
 // Singleton: the one HQ. Owns all units and incidents.
@@ -53,29 +55,29 @@ public:
     EmergencyCenter& operator=(EmergencyCenter&&) = delete;
 
     // Takes ownership of the unit and returns its new id.
-    std::string addUnit(std::unique_ptr<Unit> unit) {
-        if (!unit) throw std::invalid_argument("Missing unit");
-        std::lock_guard<std::mutex> guard(mutex_);
-        std::string id = "U" + std::to_string(++nextUnitId_);
-        units_.push_back(UnitRecord{id, std::move(unit), std::nullopt});
+    string addUnit(unique_ptr<Unit> unit) {
+        if (!unit) throw invalid_argument("Missing unit");
+        lock_guard<mutex> guard(mutex_);
+        string id = "U" + to_string(++nextUnitId_);
+        units_.push_back(UnitRecord{id, move(unit), nullopt});
         return id;
     }
 
     // Swaps in a freshly equipped unit under the same id. Only a unit that is at home can be refitted.
-    bool refitUnit(const std::string& id, std::unique_ptr<Unit> unit) {
-        if (!unit) throw std::invalid_argument("Missing unit");
-        std::lock_guard<std::mutex> guard(mutex_);
+    bool refitUnit(const string& id, unique_ptr<Unit> unit) {
+        if (!unit) throw invalid_argument("Missing unit");
+        lock_guard<mutex> guard(mutex_);
         for (auto& record : units_) {
             if (record.id != id || record.incident) continue;
-            record.unit = std::move(unit);
+            record.unit = move(unit);
             return true;
         }
         return false;
     }
 
     // Removes a unit. Returns false if the id is unknown.
-    bool removeUnit(const std::string& id) {
-        std::lock_guard<std::mutex> guard(mutex_);
+    bool removeUnit(const string& id) {
+        lock_guard<mutex> guard(mutex_);
         for (auto it = units_.begin(); it != units_.end(); ++it) {
             if (it->id != id) continue;
             if (it->incident) {
@@ -90,28 +92,28 @@ public:
     }
 
     // First unit with no current incident, or nullopt if all are busy.
-    std::optional<std::string> findFreeUnit() const {
-        std::lock_guard<std::mutex> guard(mutex_);
+    optional<string> findFreeUnit() const {
+        lock_guard<mutex> guard(mutex_);
         for (const auto& record : units_) {
             if (!record.incident) return record.id;
         }
-        return std::nullopt;
+        return nullopt;
     }
 
     // False if an incident with the same id already exists.
     bool addIncident(Incident incident) {
-        std::lock_guard<std::mutex> guard(mutex_);
+        lock_guard<mutex> guard(mutex_);
         for (const auto& existing : incidents_) {
             if (existing.id == incident.id) return false;
         }
-        incidents_.push_back(std::move(incident));
+        incidents_.push_back(move(incident));
         return true;
     }
 
     // Unresolved incidents, copied out so callers never hold references into the vector.
-    std::vector<Incident> activeIncidents() const {
-        std::lock_guard<std::mutex> guard(mutex_);
-        std::vector<Incident> active;
+    vector<Incident> activeIncidents() const {
+        lock_guard<mutex> guard(mutex_);
+        vector<Incident> active;
         for (const auto& incident : incidents_) {
             if (!incident.resolved) active.push_back(incident);
         }
@@ -120,15 +122,15 @@ public:
 
     // One second of game time: every call still waiting for help gets closer to its deadline.
     void tick() {
-        std::lock_guard<std::mutex> guard(mutex_);
+        lock_guard<mutex> guard(mutex_);
         for (auto& incident : incidents_) {
             if (!incident.resolved && !incident.assignedUnit && incident.secondsLeft > 0) --incident.secondsLeft;
         }
     }
 
     // Closes an incident and frees the unit assigned to it. False if unknown or already resolved.
-    bool resolveIncident(const std::string& incidentId) {
-        std::lock_guard<std::mutex> guard(mutex_);
+    bool resolveIncident(const string& incidentId) {
+        lock_guard<mutex> guard(mutex_);
         for (auto& incident : incidents_) {
             if (incident.id != incidentId || incident.resolved) continue;
             incident.resolved = true;
@@ -144,8 +146,8 @@ public:
     }
 
     // Marks a free unit as responding to an active incident. False if the unit is busy or either id is unknown.
-    bool assignUnit(const std::string& unitId, const std::string& incidentId) {
-        std::lock_guard<std::mutex> guard(mutex_);
+    bool assignUnit(const string& unitId, const string& incidentId) {
+        lock_guard<mutex> guard(mutex_);
         Incident* target = nullptr;
         for (auto& incident : incidents_) {
             if (incident.id == incidentId && !incident.resolved) target = &incident;
@@ -162,8 +164,8 @@ public:
     }
 
     // Takes a unit off its incident again (used by Undo). False if the unit was not assigned.
-    bool releaseUnit(const std::string& unitId) {
-        std::lock_guard<std::mutex> guard(mutex_);
+    bool releaseUnit(const string& unitId) {
+        lock_guard<mutex> guard(mutex_);
         for (auto& record : units_) {
             if (record.id != unitId || !record.incident) continue;
             for (auto& incident : incidents_) {
@@ -177,7 +179,7 @@ public:
 
     // Copy of everything GET /api/state needs.
     StateSnapshot snapshot() const {
-        std::lock_guard<std::mutex> guard(mutex_);
+        lock_guard<mutex> guard(mutex_);
         StateSnapshot state;
         for (const auto& record : units_) {
             state.units.push_back(UnitInfo{record.id, record.unit->type(), record.unit->description(), record.incident, record.unit->capabilities()});
@@ -189,15 +191,15 @@ public:
 
 private:
     struct UnitRecord {
-        std::string id;
-        std::unique_ptr<Unit> unit;
-        std::optional<std::string> incident;
+        string id;
+        unique_ptr<Unit> unit;
+        optional<string> incident;
     };
 
     EmergencyCenter() = default;
 
-    mutable std::mutex mutex_;
-    std::vector<UnitRecord> units_;
-    std::vector<Incident> incidents_;
+    mutable mutex mutex_;
+    vector<UnitRecord> units_;
+    vector<Incident> incidents_;
     unsigned long nextUnitId_ = 0;
 };

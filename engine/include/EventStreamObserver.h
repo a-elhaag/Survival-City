@@ -8,9 +8,11 @@
 #include <mutex>
 #include <vector>
 
+using namespace std;
+
 struct StreamEvent
 {
-    std::uint64_t sequence;
+    uint64_t sequence;
     Disaster disaster;
 };
 
@@ -20,23 +22,23 @@ public:
     void update(const Disaster& disaster) override
     {
         {
-            std::lock_guard<std::mutex> lock(mutex_);
+            lock_guard<mutex> lock(mutex_);
             events_.push_back(StreamEvent{nextSequence_++, disaster});
         }
         eventsChanged_.notify_all();
     }
 
-    std::vector<StreamEvent> eventsAfter(std::uint64_t sequence) const
+    vector<StreamEvent> eventsAfter(uint64_t sequence) const
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        lock_guard<mutex> lock(mutex_);
         return eventsAfterLocked(sequence);
     }
 
-    std::vector<StreamEvent> waitForEventsAfter(
-        std::uint64_t sequence,
-        std::chrono::milliseconds timeout)
+    vector<StreamEvent> waitForEventsAfter(
+        uint64_t sequence,
+        chrono::milliseconds timeout)
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        unique_lock<mutex> lock(mutex_);
         eventsChanged_.wait_for(lock, timeout, [this, sequence] {
             return !eventsAfterLocked(sequence).empty();
         });
@@ -44,9 +46,9 @@ public:
     }
 
 private:
-    std::vector<StreamEvent> eventsAfterLocked(std::uint64_t sequence) const
+    vector<StreamEvent> eventsAfterLocked(uint64_t sequence) const
     {
-        std::vector<StreamEvent> result;
+        vector<StreamEvent> result;
         for (const auto& event : events_)
         {
             if (event.sequence > sequence)
@@ -57,8 +59,8 @@ private:
         return result;
     }
 
-    mutable std::mutex mutex_;
-    std::condition_variable eventsChanged_;
-    std::vector<StreamEvent> events_;
-    std::uint64_t nextSequence_ = 1;
+    mutable mutex mutex_;
+    condition_variable eventsChanged_;
+    vector<StreamEvent> events_;
+    uint64_t nextSequence_ = 1;
 };

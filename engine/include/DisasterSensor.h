@@ -14,9 +14,11 @@
 #include <utility>
 #include <vector>
 
+using namespace std;
+
 // DisasterType lives in EmergencyCenter.h, so the sensor and the HQ share one definition.
 
-inline std::string toString(DisasterType type)
+inline string toString(DisasterType type)
 {
     switch (type)
     {
@@ -28,14 +30,14 @@ inline std::string toString(DisasterType type)
         return "Flood";
     }
 
-    throw std::invalid_argument("Unknown disaster type");
+    throw invalid_argument("Unknown disaster type");
 }
 
 struct Disaster
 {
     DisasterType type;
-    std::string district;
-    std::string description;
+    string district;
+    string description;
 };
 
 class DisasterObserver
@@ -48,14 +50,14 @@ public:
 class DisasterSensor
 {
 public:
-    void attach(const std::shared_ptr<DisasterObserver>& observer)
+    void attach(const shared_ptr<DisasterObserver>& observer)
     {
         if (!observer)
         {
-            throw std::invalid_argument("Cannot attach a null observer");
+            throw invalid_argument("Cannot attach a null observer");
         }
 
-        std::lock_guard<std::mutex> lock(observersMutex_);
+        lock_guard<mutex> lock(observersMutex_);
         for (const auto& attached : observers_)
         {
             if (attached == observer)
@@ -66,9 +68,9 @@ public:
         observers_.push_back(observer);
     }
 
-    bool detach(const std::shared_ptr<DisasterObserver>& observer)
+    bool detach(const shared_ptr<DisasterObserver>& observer)
     {
-        std::lock_guard<std::mutex> lock(observersMutex_);
+        lock_guard<mutex> lock(observersMutex_);
         for (auto it = observers_.begin(); it != observers_.end(); ++it)
         {
             if (*it == observer)
@@ -80,9 +82,9 @@ public:
         return false;
     }
 
-    bool isAttached(const std::shared_ptr<DisasterObserver>& observer)
+    bool isAttached(const shared_ptr<DisasterObserver>& observer)
     {
-        std::lock_guard<std::mutex> lock(observersMutex_);
+        lock_guard<mutex> lock(observersMutex_);
         for (const auto& attached : observers_)
         {
             if (attached == observer)
@@ -100,18 +102,18 @@ public:
 
     Disaster detectRandomDisaster()
     {
-        static const std::array<DisasterType, 3> types = {
+        static const array<DisasterType, 3> types = {
             DisasterType::Earthquake,
             DisasterType::Fire,
             DisasterType::Flood};
-        static const std::array<const char*, 6> districts = {
+        static const array<const char*, 6> districts = {
             "D1", "D2", "D3", "D4", "D5", "D6"};
 
         Disaster disaster{DisasterType::Earthquake, "", ""};
         {
-            std::lock_guard<std::mutex> lock(randomMutex_);
-            std::uniform_int_distribution<std::size_t> typeIndex(0, types.size() - 1);
-            std::uniform_int_distribution<std::size_t> districtIndex(0, districts.size() - 1);
+            lock_guard<mutex> lock(randomMutex_);
+            uniform_int_distribution<size_t> typeIndex(0, types.size() - 1);
+            uniform_int_distribution<size_t> districtIndex(0, districts.size() - 1);
             disaster.type = types[typeIndex(randomGenerator_)];
             disaster.district = districts[districtIndex(randomGenerator_)];
         }
@@ -124,9 +126,9 @@ public:
 private:
     void notify(const Disaster& disaster)
     {
-        std::vector<std::shared_ptr<DisasterObserver>> observers;
+        vector<shared_ptr<DisasterObserver>> observers;
         {
-            std::lock_guard<std::mutex> lock(observersMutex_);
+            lock_guard<mutex> lock(observersMutex_);
             observers = observers_;
         }
 
@@ -137,51 +139,51 @@ private:
             {
                 observer->update(disaster);
             }
-            catch (const std::exception& error)
+            catch (const exception& error)
             {
-                std::cerr << "A disaster listener failed: " << error.what() << "\n";
+                cerr << "A disaster listener failed: " << error.what() << "\n";
             }
         }
     }
 
-    std::mutex observersMutex_;
-    std::vector<std::shared_ptr<DisasterObserver>> observers_;
-    std::mutex randomMutex_;
-    std::mt19937 randomGenerator_{std::random_device{}()};
+    mutex observersMutex_;
+    vector<shared_ptr<DisasterObserver>> observers_;
+    mutex randomMutex_;
+    mt19937 randomGenerator_{random_device{}()};
 };
 
 class DepartmentObserver : public DisasterObserver
 {
 public:
-    explicit DepartmentObserver(std::string department)
-        : department_(std::move(department))
+    explicit DepartmentObserver(string department)
+        : department_(move(department))
     {
     }
 
     void update(const Disaster& disaster) override
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        lock_guard<mutex> lock(mutex_);
         notifications_.push_back(disaster);
     }
 
     // What this department does about a disaster, in the words shown to the player.
-    virtual std::string reaction(const Disaster& disaster, int people) const = 0;
+    virtual string reaction(const Disaster& disaster, int people) const = 0;
 
-    const std::string& department() const
+    const string& department() const
     {
         return department_;
     }
 
-    std::vector<Disaster> notifications() const
+    vector<Disaster> notifications() const
     {
-        std::lock_guard<std::mutex> lock(mutex_);
+        lock_guard<mutex> lock(mutex_);
         return notifications_;
     }
 
 private:
-    std::string department_;
-    mutable std::mutex mutex_;
-    std::vector<Disaster> notifications_;
+    string department_;
+    mutable mutex mutex_;
+    vector<Disaster> notifications_;
 };
 
 class Hospital final : public DepartmentObserver
@@ -192,9 +194,9 @@ public:
     {
     }
 
-    std::string reaction(const Disaster&, int people) const override
+    string reaction(const Disaster&, int people) const override
     {
-        return "preparing beds for " + std::to_string(people) + " people";
+        return "preparing beds for " + to_string(people) + " people";
     }
 };
 
@@ -206,7 +208,7 @@ public:
     {
     }
 
-    std::string reaction(const Disaster& disaster, int) const override
+    string reaction(const Disaster& disaster, int) const override
     {
         return disaster.type == DisasterType::Earthquake ? "heavy rescue crews ready" : "trucks on standby";
     }
@@ -221,7 +223,7 @@ public:
     {
     }
 
-    std::string reaction(const Disaster& disaster, int) const override
+    string reaction(const Disaster& disaster, int) const override
     {
         return "securing " + disaster.district;
     }

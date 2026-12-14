@@ -1,6 +1,8 @@
 # Build with: make            (server)     make test      (all pattern tests)
 CXX      ?= c++
 CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -pthread
+# The code says "using namespace std", so Clang must not ask for "std::move".
+CXXFLAGS += -Wno-unqualified-std-cast-call
 # The library lets only 5 connections wait by default; a burst of requests would be reset.
 INCLUDES  = -Iinclude -DCPPHTTPLIB_LISTEN_BACKLOG=128
 ifeq ($(OS),Windows_NT)

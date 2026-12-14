@@ -2,6 +2,8 @@
 
 #include <cassert>
 
+using namespace std;
+
 int main() {
     Incident fire;
     fire.type = DisasterType::Fire;
